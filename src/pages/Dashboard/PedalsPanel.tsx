@@ -8,12 +8,10 @@ import {
   type GamepadState,
   useGamepads,
 } from "@/hooks/use-gamepads";
+import { findPedalPad, type Pedal, PEDALS, pedalTravel } from "@/pedal-input";
 import { useAppPreferencesStore } from "@/stores";
 
 import { EditableTitle, ImageUpload } from "./shared";
-
-const PEDALS = ["Throttle", "Brake", "Clutch"] as const;
-type Pedal = (typeof PEDALS)[number];
 
 export const PedalsPanel = () => {
   const pads = useGamepads();
@@ -66,18 +64,7 @@ export const PedalsPanel = () => {
     setBindingState(null);
   }, [binding, pads, setBinding, setDeviceId]);
 
-  const pad = pads.find((p) =>
-    pedalDeviceId
-      ? p.id === pedalDeviceId
-      : p.id.toLowerCase().includes("feel vr"),
-  );
-
-  const travel = (pedal: Pedal) => {
-    const raw = pad?.axes[preferences.pedalBindings[pedal]];
-    if (raw === undefined) return 0;
-    const percent = Math.max(0, Math.min(100, (raw + 1) * 50));
-    return invertedPedals.includes(pedal) ? 100 - percent : percent;
-  };
+  const pad = findPedalPad(pads, pedalDeviceId);
 
   return (
     <div className="panel pedals_panel">
@@ -110,7 +97,7 @@ export const PedalsPanel = () => {
           {PEDALS.map((pedal) => {
             const isHidden = hiddenPedals.includes(pedal);
             const isBinding = binding?.pedal === pedal;
-            const percent = travel(pedal);
+            const percent = pedalTravel(pad, pedal, preferences);
 
             return (
               <div

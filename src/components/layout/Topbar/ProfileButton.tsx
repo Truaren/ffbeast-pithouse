@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { Icon } from "@/components/ui";
 import { useLiveSettings } from "@/hooks/use-live-settings";
 import { useProfilesPage } from "@/hooks/use-profiles-page";
 import { useProfileStore } from "@/stores";
@@ -56,10 +57,12 @@ export const ProfileButton = () => {
           {rotation !== undefined && (
             <span className="numbers">
               <span>
+                <Icon name="rotation" />
                 <strong>{rotation}°</strong>rotation
               </span>
               {power !== undefined && (
                 <span>
+                  <Icon name="power" />
                   <strong>{power}%</strong>power
                 </span>
               )}

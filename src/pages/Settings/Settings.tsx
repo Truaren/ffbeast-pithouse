@@ -6,7 +6,7 @@ import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useShallow } from "zustand/shallow";
 
-import { Button, Divider, InputBox, ToggleSwitch } from "@/components/ui";
+import { Button, Divider, Icon, InputBox, ToggleSwitch } from "@/components/ui";
 import { DEFAULT_APP_PREFERENCES } from "@/config";
 import { useHotkeyCapture } from "@/hooks/use-hotkey-capture";
 import { hotkeyLabel } from "@/hotkey";
@@ -301,7 +301,7 @@ export const Settings = () => {
                   className="sidebar-item-info"
                   style={{ opacity: item.visible ? 1 : 0.5 }}
                 >
-                  <i className={route.icon} />
+                  <Icon name={route.icon} />
                   <span style={{ fontWeight: 500 }}>{route.title}</span>
                 </div>
                 <div className="sidebar-item-controls">

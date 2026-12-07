@@ -1,12 +1,10 @@
 /** How cards react to the pointer and to being chosen. */
 import type { PointerEvent } from "react";
 
+import { isCalm } from "@/utils/motion";
+
 const TILT_DEGREES = 5;
 const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-
-const isCalm = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches ||
-  document.body.classList.contains("safe-mode");
 
 /** Leans the card towards the pointer. Its parent must not move with it. */
 export function lean(e: PointerEvent<HTMLElement>) {

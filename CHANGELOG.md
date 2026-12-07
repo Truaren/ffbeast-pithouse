@@ -75,6 +75,9 @@ Not measured: input latency of a real wheel and real pedals.
   it, and installed presets are marked. The list can be filtered by game and
   sorted.
 - Presets can be installed without a connected wheel.
+- New sidebar icons that show what each page is about, in the colors of the
+  theme. The wheel turns with the real one and the pedals move when they are
+  pressed; the others move when pointed at or clicked.
 - The window can be resized and maximized. The sidebar and the top bar stay in
   place, and all sidebar icons fit at the smallest size.
 - Page names appear when pointing at an icon in the sidebar.

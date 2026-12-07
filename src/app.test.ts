@@ -9,6 +9,7 @@ import {
 } from "@/pages/GameCompatibility/compatibility";
 import { GameCovers } from "@/pages/Profiles/games";
 import { filterPresets } from "@/pages/Profiles/presets";
+import { findPedalPad, pedalTravel } from "@/pedal-input";
 import { withDeadzones } from "@/pedals";
 import { installPreset, switchProfile } from "@/profile-actions";
 import { matchesSearch, parsePresets } from "@/server";
@@ -81,6 +82,25 @@ it("dead zones respect inverted pedals", () => {
   const dz = { min: 10, max: 5 };
   expect(withDeadzones(range, dz, false)).toEqual({ min: 100, max: 950 });
   expect(withDeadzones(range, dz, true)).toEqual({ min: 50, max: 900 });
+});
+
+it("bound pedals report how far they are pressed", () => {
+  const pads = [
+    { id: "Wheel", axes: [1, 1, 1] },
+    { id: "FEEL VR Pedals", axes: [-1, 0, 1] },
+  ];
+  const own = {
+    pedalBindings: { Throttle: 1, Brake: 2, Clutch: 7 },
+    invertedPedals: ["Brake"],
+  };
+  const pad = findPedalPad(pads, "");
+  expect(pad?.id).toBe("FEEL VR Pedals");
+  expect(findPedalPad(pads, "Wheel")?.id).toBe("Wheel");
+  expect(findPedalPad(pads, "Unplugged")).toBeUndefined();
+  expect(pedalTravel(pad, "Throttle", own)).toBe(50);
+  expect(pedalTravel(pad, "Brake", own)).toBe(0);
+  expect(pedalTravel(pad, "Clutch", own)).toBe(0);
+  expect(pedalTravel(undefined, "Brake", own)).toBe(0);
 });
 
 it("hotkeys need a modifier unless the key is not for typing", () => {

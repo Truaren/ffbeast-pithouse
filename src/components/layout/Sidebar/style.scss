@@ -47,7 +47,8 @@
 
         &.active {
           background-color: var(--accent);
-          i {
+          svg {
+            --icon-accent: var(--on-accent);
             color: var(--on-accent);
             opacity: 1;
           }
@@ -60,16 +61,15 @@
         &:not(.active):active {
           scale: 0.9;
 
-          i {
+          svg {
             scale: 1.1;
           }
         }
 
-        i {
-          font-size: 1rem;
+        svg {
           color: var(--text-primary);
           transition: 0.2s ease-in-out;
-          opacity: 0.75;
+          opacity: 0.85;
         }
       }
     }
@@ -90,7 +90,8 @@
 
       &.active {
         background-color: var(--accent);
-        i {
+        svg {
+          --icon-accent: var(--on-accent);
           color: var(--on-accent);
           opacity: 1;
         }
@@ -103,16 +104,15 @@
       &:not(.active):active {
         scale: 0.9;
 
-        i {
+        svg {
           scale: 1.1;
         }
       }
 
-      i {
-        font-size: 1rem;
+      svg {
         color: var(--text-primary);
         transition: 0.2s ease-in-out;
-        opacity: 0.75;
+        opacity: 0.85;
       }
     }
   }
@@ -132,4 +132,9 @@
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.sidebar .icon_comp {
+  width: 1.6rem;
+  height: 1.6rem;
 }

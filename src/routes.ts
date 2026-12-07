@@ -14,10 +14,12 @@ import {
 } from "@pages";
 import type { ComponentType } from "react";
 
+import type { IconName } from "@/components/ui";
+
 export interface RouteConfig {
   path: string;
   title: string;
-  icon?: string;
+  icon: IconName;
   component: ComponentType;
 }
 
@@ -28,73 +30,73 @@ export const ROUTES: Record<string, RouteConfig> = {
   dashboard: {
     path: "/",
     title: "Dashboard",
-    icon: "icon fi fi-sr-apps",
+    icon: "dashboard",
     component: Dashboard,
   },
   base: {
     path: "/base",
     title: "Base Settings",
-    icon: "icon fi fi-sr-settings-sliders",
+    icon: "base",
     component: BasePage,
   },
   pedals: {
     path: "/pedals",
     title: "Pedals",
-    icon: "icon fi fi-sr-tachometer-fast",
+    icon: "pedals",
     component: Pedals,
   },
   compatibility: {
     path: "/compatibility",
     title: "Compatibility",
-    icon: "icon fi fi-sr-shield-check",
+    icon: "compatibility",
     component: GameCompatibility,
   },
   effects: {
     path: "/effects",
     title: "Force Effects",
-    icon: "icon fi fi-sr-swatchbook",
+    icon: "effects",
     component: EffectSettings,
   },
   monitoring: {
     path: "/monitoring",
     title: "Live Monitoring",
-    icon: "icon fi fi-sr-chart-histogram",
+    icon: "monitoring",
     component: Monitoring,
   },
   protocol: {
     path: "/protocol",
     title: "SPI Protocol",
-    icon: "icon fi fi-sr-interrogation",
+    icon: "protocol",
     component: Protocol,
   },
   pins: {
     path: "/pins",
     title: "Pin Mapping",
-    icon: "icon fi fi-sr-link",
+    icon: "pins",
     component: Pins,
   },
   buttons: {
     path: "/buttons",
     title: "Button Mapper",
-    icon: "icon fi fi-sr-keyboard",
+    icon: "buttons",
     component: Buttons,
   },
   axes: {
     path: "/axes",
     title: "Axis Setup",
-    icon: "icon fi fi-sr-arrows-repeat",
+    icon: "axes",
     component: Axes,
   },
   autoProfiles: {
     path: "/autoprofiles",
     title: "Auto Profiles",
-    icon: "icon fi fi-sr-sparkles",
+    icon: "autoProfiles",
     component: AutoProfiles,
   },
   settings: {
     path: "/settings",
     title: "App Settings",
-    icon: "icon fi fi-sr-settings",
+    icon: "settings",
     component: Settings,
   },
 } as const;

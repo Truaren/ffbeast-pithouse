@@ -139,6 +139,13 @@
     flex-direction: column;
   }
 
+  .icon_comp {
+    align-self: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    color: var(--text-primary);
+  }
+
   .back_face {
     align-items: center;
     gap: 0.5rem;
