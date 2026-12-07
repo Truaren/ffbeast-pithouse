@@ -59,6 +59,9 @@ Not measured: input latency of a real wheel and real pedals.
 - Community presets can be searched by game and author, not only by name, and
   the list shows when it is loading, empty or not reachable.
 - A page that crashes shows an error with a way back instead of an empty window.
+- The Compatibility page shows all games with cover pictures, filters by result
+  and a page for each game: instructions on one side, reports on the other. New
+  reports are sent from the page of the game.
 - The window can be resized and maximized. The sidebar and the top bar stay in
   place, and all sidebar icons fit at the smallest size.
 - Page names appear when pointing at an icon in the sidebar.
@@ -122,6 +125,8 @@ Not measured: input latency of a real wheel and real pedals.
 - Long profile names were cut off without a hint and could not be told apart.
   They now wrap in the profile list, and the device buttons make room for them in
   the top bar.
+- A game got the best rating when equally many reports disagreed. It now says
+  "Mixed reports".
 - Broken entries from the community server could crash the profile window.
 - The connection screen kept the whole dashboard running behind it and redrew a
   blur effect in every frame.

@@ -64,29 +64,6 @@
     }
   }
 
-  .checkbox-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 4px;
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-size: var(--font-m);
-    color: var(--text-primary);
-
-    input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      margin: 0;
-      cursor: pointer;
-    }
-  }
-
   .modal-actions {
     display: flex;
     justify-content: flex-end;

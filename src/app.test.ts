@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_DEVICE_SETTINGS } from "@/config";
 import { findMovedAxis } from "@/hooks/use-gamepads";
 import { hotkeyFromEvent, hotkeyLabel } from "@/hotkey";
+import {
+  buildGames,
+  instructions,
+} from "@/pages/GameCompatibility/compatibility";
 import { withDeadzones } from "@/pedals";
 import { matchesSearch, parsePresets } from "@/server";
 import { parsePreferences } from "@/stores/use-app-preferences-store";
@@ -137,4 +141,55 @@ it("binding finds the axis that moved", () => {
   });
   expect(findMovedAxis(pad([-1]), pad([-0.95]))).toBeNull();
   expect(findMovedAxis([], pad([1]))).toBeNull();
+});
+
+describe("compatibility", () => {
+  const report = (id: string, ffbStatus: string, extra = {}) => ({
+    id,
+    game: " wreckfest ",
+    ffbStatus,
+    wheelDetection: "Yes",
+    tweaksRequired: "No",
+    devices: "None",
+    ...extra,
+  });
+  const game = (...reviews: object[]) =>
+    buildGames({ games: [{ id: "1", name: "Wreckfest" }] }, { reviews })[0];
+
+  it("takes the result most reports agree on", () => {
+    const ok = "Works correctly";
+    expect(game().status).toBe("none");
+    expect(game(report("1", ok), report("2", ok)).status).toBe("good");
+    expect(game(report("1", "Has issues")).status).toBe("issue");
+    expect(game(report("1", ok, { wheelDetection: "No" })).status).toBe("bad");
+  });
+
+  it("gives no verdict when reports disagree", () => {
+    const g = game(report("1", "Works correctly"), report("2", "No FFB"));
+    expect([g.status, g.isSplit]).toEqual(["issue", true]);
+    expect(game(report("1", "No FFB")).isSplit).toBe(false);
+  });
+
+  it("finds instructions and lists the newest report first", () => {
+    const g = game(
+      report("9", "Works correctly"),
+      report("10", "Works correctly", {
+        tweaksRequired: "Yes\nEdit the file",
+        devices: "Handbrake, H-Shifter",
+      }),
+    );
+    expect(g.status).toBe("tweak");
+    expect(g.reports.map((r) => r.id)).toEqual(["10", "9"]);
+    expect(instructions(g.reports[0])).toBe("Edit the file");
+    expect(g.devices).toEqual(["Handbrake", "H-Shifter"]);
+  });
+
+  it("survives broken data and puts untested games last", () => {
+    expect(buildGames(null, "x")).toEqual([]);
+    const list = buildGames(
+      { games: [{ id: "1", name: "A" }, { id: "2", name: "Wreckfest" }, null] },
+      { reviews: [report("1", "Works correctly"), { id: "2" }, 5] },
+    );
+    expect(list.map((g) => g.name)).toEqual(["Wreckfest", "A"]);
+  });
 });

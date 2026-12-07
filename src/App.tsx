@@ -12,8 +12,6 @@ import { errorText, native, onNative } from "@/native";
 import { useAppPreferencesStore, useWheelStore } from "@/stores";
 import { useUpdateStore } from "@/stores/updateStore";
 
-import { TitleBarProvider } from "./components/layout/TitleBarContext";
-
 const App = () => {
   const safeMode = useAppPreferencesStore(
     (s) => s.preferences.performance.safeMode,
@@ -80,16 +78,14 @@ const App = () => {
       {isConnected || isSkipped ? (
         <ErrorBoundary>
           <HashRouter>
-            <TitleBarProvider>
-              <ScrollToTop />
-              <div className="canvas">
-                <Topbar />
-                <div className="canvas_bottom">
-                  <Sidebar />
-                  <MainLayout />
-                </div>
+            <ScrollToTop />
+            <div className="canvas">
+              <Topbar />
+              <div className="canvas_bottom">
+                <Sidebar />
+                <MainLayout />
               </div>
-            </TitleBarProvider>
+            </div>
           </HashRouter>
         </ErrorBoundary>
       ) : (

@@ -1,109 +1,13 @@
+// The only part of the window that scrolls
 .main_screen {
-  width: 100%;
-  height: 100%;
-  background-color: var(--bg-primary);
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  justify-content: space-between;
-  position: relative;
-  gap: 1rem;
+  flex: 1;
   min-width: 0;
+  height: 100%;
+  display: flex;
+  overflow: auto;
 
-  &.full-width {
-    overflow: auto;
-    padding: 0;
-    margin: 0;
-
-    > * {
-      flex: 1;
-      min-width: 0;
-    }
-  }
-
-  .settings_panel {
+  > * {
     flex: 1;
-    max-height: 100%;
-    width: 50%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    border-radius: 1.5rem;
-    margin: 0rem 0rem 0rem 1rem;
-    padding: 1rem;
-    background: var(--bg-secondary);
-    transition: width 0s;
-    overflow: hidden;
-    position: relative;
-    min-width: 35rem;
-    min-height: 30rem;
-
-    &:hover {
-      .scroller {
-        &::-webkit-scrollbar-thumb {
-          background-color: #ffffff11;
-        }
-      }
-    }
-
-    .scroller {
-      height: 100%;
-      overflow-y: auto;
-      width: 100%;
-      padding: 0rem 1rem;
-
-      &::-webkit-scrollbar {
-        width: 10px;
-      }
-
-      &::-webkit-scrollbar-track {
-        background-color: transparent;
-        border-radius: var(--radius-m);
-      }
-
-      &::-webkit-scrollbar-thumb {
-        background-color: #ffffff0c;
-        opacity: 0.3;
-        border-radius: var(--radius-m);
-        border: 2px solid transparent;
-        background-clip: padding-box;
-
-        &:hover {
-          background-color: #ffffff25;
-        }
-      }
-    }
-
-    .title {
-      width: 100%;
-      display: flex;
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 0rem;
-      padding: 0.25rem;
-      margin-bottom: 0.5rem;
-      min-height: 3rem;
-      border-radius: var(--radius-l);
-      background-color: var(--border);
-
-      h1 {
-        font-size: 1.125rem;
-        color: var(--text-primary);
-        font-weight: 700;
-        letter-spacing: -0.5px;
-        margin-left: 1.3rem;
-      }
-
-      .buttons {
-        display: flex;
-        align-items: center;
-        flex: 1;
-        justify-content: flex-end;
-        gap: 0.75rem;
-        padding-right: 0.5rem;
-      }
-    }
+    min-width: 0;
   }
 }
