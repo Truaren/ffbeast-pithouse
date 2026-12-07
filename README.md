@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/github/v/release/Truaren/ffbeast-pithouse?display_name=tag&style=for-the-badge&color=success" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Windows-blue?style=for-the-badge&logo=windows" alt="Platform" />
-  <img src="https://img.shields.io/badge/Tech-React_%7C_Electron-informational?style=for-the-badge" alt="Tech Stack" />
+  <img src="https://img.shields.io/badge/Tech-Rust_%7C_Tauri_%7C_React-informational?style=for-the-badge" alt="Tech Stack" />
 </p>
 
 ---
@@ -24,7 +24,7 @@
 - **Smart Auto-Profiles:** The app intelligently detects running games (`.exe` processes) and automatically switches to your pre-configured hardware profiles on the fly.
 - **Persistent Local Settings:** All your tweaks, custom profiles, and system preferences are instantly saved locally and persist between restarts.
 - **Real-time Telemetry:** Interactive dashboards, torque visualizers, and raw data monitors to tune your hardware to perfection.
-- **Zero Bloat:** Lightweight, lightning-fast Electron standalone build.
+- **Zero Bloat:** Rust backend with a native window, no bundled browser. See the measurements in the [changelog](CHANGELOG.md).
 
 ## 📸 Gallery
 
@@ -52,7 +52,7 @@
 ## 🚀 Installation
 
 1. Go to the [Releases page](https://github.com/Truaren/ffbeast-pithouse/releases/latest).
-2. Download the latest `FFBeast Pit House X.X.X.exe` installer.
+2. Download the latest `FFBeast Pit House_X.X.X_x64-setup.exe` installer.
 3. Run the installer and launch the app.
 4. Enjoy!
 
@@ -62,8 +62,9 @@ Want to build FFBeast Pit House from source or contribute?
 
 ### Prerequisites
 
-- Node.js (Latest LTS recommended)
-- Git
+- Node.js (version in `.nvmrc`) and Git
+- Rust with the MSVC toolchain (`stable-x86_64-pc-windows-msvc`)
+- Visual Studio Build Tools with the C++ workload
 
 ### Quick Start
 
@@ -77,12 +78,22 @@ cd ffbeast-pithouse
 # Install dependencies
 npm install
 
-# Start local development server (with hot-reload)
-npm run dev
+# Start the app with hot reload
+npm run app:dev
 
-# Build the Windows executable (.exe)
-npm run build:win
+# Run the tests
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+
+# Build the Windows installer (src-tauri/target/release/bundle/nsis)
+npm run app:build
 ```
+
+If your default Rust toolchain is not MSVC, set
+`RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc` first.
+
+Without hardware, set `PITHOUSE_SIMULATE=1` before `npm run app:dev` to get a
+simulated wheel and pedals.
 
 ## 💖 Support the Project
 
@@ -99,9 +110,11 @@ Here is a glimpse of what's planned for the future of FFBeast Pit House:
 
 ## 🙏 Acknowledgements
 
+Icons: [UIcons by Flaticon](https://www.flaticon.com/uicons).
+
 FFBeast Pit House wouldn't be possible without the incredible work and foundation laid by the open-source sim-racing community. A massive thank you to:
 
-- **[shubham0x13](https://github.com/shubham0x13)** for the amazing [ffbeast-wheel-webhid-api](https://github.com/shubham0x13/ffbeast-wheel-webhid-api) that makes WebHID communication possible.
+- **[shubham0x13](https://github.com/shubham0x13)** for [ffbeast-wheel-webhid-api](https://github.com/shubham0x13/ffbeast-wheel-webhid-api), which the app used up to version 4 and which documents the protocol.
 - **[yaxraj-rajput](https://github.com/yaxraj-rajput)** for the original repository foundation and UI inspirations: [yaxraj-rajput repositories](https://github.com/yaxraj-rajput?tab=repositories).
 - **[osnipezzini](https://github.com/osnipezzini)** for the FFBeast UI ecosystem: [FFBeast Project](https://github.com/osnipezzini/FFBeast).
 

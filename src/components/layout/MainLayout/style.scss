@@ -8,9 +8,17 @@
   justify-content: space-between;
   position: relative;
   gap: 1rem;
+  min-width: 0;
+
   &.full-width {
+    overflow: auto;
     padding: 0;
     margin: 0;
+
+    > * {
+      flex: 1;
+      min-width: 0;
+    }
   }
 
   .settings_panel {
@@ -51,13 +59,13 @@
 
       &::-webkit-scrollbar-track {
         background-color: transparent;
-        border-radius: 10px;
+        border-radius: var(--radius-m);
       }
 
       &::-webkit-scrollbar-thumb {
         background-color: #ffffff0c;
         opacity: 0.3;
-        border-radius: 10px;
+        border-radius: var(--radius-m);
         border: 2px solid transparent;
         background-clip: padding-box;
 
@@ -77,11 +85,11 @@
       padding: 0.25rem;
       margin-bottom: 0.5rem;
       min-height: 3rem;
-      border-radius: 0.8rem;
+      border-radius: var(--radius-l);
       background-color: var(--border);
 
       h1 {
-        font-size: 1.2rem;
+        font-size: 1.125rem;
         color: var(--text-primary);
         font-weight: 700;
         letter-spacing: -0.5px;
@@ -95,53 +103,6 @@
         justify-content: flex-end;
         gap: 0.75rem;
         padding-right: 0.5rem;
-      }
-    }
-
-    .settings {
-      width: 100%;
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 2rem;
-      height: 100%;
-      padding-top: 0rem;
-
-      .settings_group {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 1.5rem;
-        background: rgba(255, 255, 255, 0.03);
-        padding: 1.2rem;
-        border-radius: 1.2rem;
-        border: 1px solid var(--border);
-        gap: 1rem;
-
-        .group_title {
-          width: 100%;
-          font-size: 1.3rem;
-          color: var(--text-primary);
-          font-weight: 700;
-          border-bottom: 2px solid var(--border);
-          padding-bottom: 0.8rem;
-          letter-spacing: -0.3px;
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-
-          &::before {
-            content: "";
-            width: 4px;
-            height: 1.3rem;
-            background: var(--accent);
-            border-radius: 2px;
-          }
-        }
       }
     }
   }

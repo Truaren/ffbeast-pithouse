@@ -142,3 +142,7 @@ profiles.json
 preferences.json
 *.json.bak
 C-*.json
+
+# Tauri
+src-tauri/target
+src-tauri/gen

@@ -1,12 +1,15 @@
 import "./style.scss";
 
-import { SettingField } from "@shubham0x13/ffbeast-wheel-webhid-api";
 import { useShallow } from "zustand/react/shallow";
 
 import { Slider, ToggleSwitch } from "@/components/ui";
-import { useGamepads } from "@/hooks/use-gamepads";
+import { findWheelPad, useGamepads } from "@/hooks/use-gamepads";
 import { useSettingUI } from "@/hooks/use-setting-ui";
 import { useDeviceSettingsStore } from "@/stores";
+import { SettingField } from "@/wheel";
+
+/** Dead zones are raw values: half of the 16-bit joystick range. */
+const ADC_MAX = 32767;
 
 const AXIS_LABELS = ["Rx — Rotation X", "Ry — Rotation Y", "Rz — Rotation Z"];
 
@@ -15,16 +18,12 @@ export const Axes = () => {
     useShallow((s) => ({ adc: s.settings.adc })),
   );
   const setSetting = useSettingUI();
-  const gamepads = useGamepads();
-  const allPads = Object.values(gamepads);
-  const firstPad = allPads[0];
+  const pad = findWheelPad(useGamepads());
 
   const getAxisValue = (index: number): number => {
-    if (!firstPad || firstPad.axes.length <= index + 3) return 0;
-    // Axes Rx/Ry/Rz are usually axes 3,4,5 on a joystick type device
-    // But for steering wheel they're typically 0,1,2
-    const raw = firstPad.axes[index] ?? 0;
-    return ((raw + 1) / 2) * 100; // -1..1 → 0..100%
+    // Rx, Ry and Rz follow X, Y and Z.
+    const raw = pad?.axes[index + 3];
+    return raw === undefined ? 0 : ((raw + 1) / 2) * 100;
   };
 
   return (
@@ -33,14 +32,14 @@ export const Axes = () => {
         <i className="icon fi fi-sr-info" />
         <span>
           Configure analog axis calibration and button trigger thresholds.
-          Enable Analog pins in the <strong>Pins</strong> tab first.
+          Enable Analog pins in the <strong>Pin Mapping</strong> page first.
         </span>
       </div>
 
       <div className="axes_list">
         {[0, 1, 2].map((index) => {
           const min = adc.rAxisMin?.[index] ?? 0;
-          const max = adc.rAxisMax?.[index] ?? 100;
+          const max = adc.rAxisMax?.[index] ?? ADC_MAX;
           const smoothing = adc.rAxisSmoothing?.[index] ?? 0;
           const invert = (adc.rAxisInvert?.[index] ?? 0) === 1;
           const btnLow = adc.rAxisToButtonLow?.[index] ?? 0;
@@ -80,27 +79,29 @@ export const Axes = () => {
               <div className="axis_settings">
                 <div className="axis_row_two">
                   <Slider
-                    label="Min Deadzone (%)"
+                    label="Lower Dead Zone (raw)"
                     value={min}
+                    max={Math.max(ADC_MAX, min)}
                     onValueCommit={(v) =>
                       void setSetting(SettingField.AdcMinDeadZone, v, index)
                     }
                     infoPanelProps={{
                       description:
-                        "Input values below this percentage are treated as 0 (resting position).",
+                        "Raw values below this one count as 0%. Move the control to its low end and enter half of the value a joystick tester shows.",
                       impact:
                         "Helps eliminate noise at the low end of the axis travel.",
                     }}
                   />
                   <Slider
-                    label="Max Deadzone (%)"
+                    label="Upper Dead Zone (raw)"
                     value={max}
+                    max={Math.max(ADC_MAX, max)}
                     onValueCommit={(v) =>
                       void setSetting(SettingField.AdcMaxDeadZone, v, index)
                     }
                     infoPanelProps={{
                       description:
-                        "Input values above this percentage are treated as 100% (full travel).",
+                        "Raw values above this one count as 100%. Move the control to its high end and enter half of the value a joystick tester shows.",
                       impact:
                         "Helps reach true 100% output before physical endstop.",
                     }}

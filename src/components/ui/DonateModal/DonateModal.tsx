@@ -1,8 +1,9 @@
 import "./style.scss";
 
-import { HeartHandshake, X } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
 
 import { Button } from "@/components/ui";
+import { native } from "@/native";
 
 interface DonateModalProps {
   onClose: () => void;
@@ -15,9 +16,13 @@ export const DonateModal = ({ onClose }: DonateModalProps) => {
         className="donate_modal_content"
         onClick={(e) => e.stopPropagation()}
       >
-        <button className="close_btn" onClick={onClose}>
-          <X size={20} />
-        </button>
+        <Button
+          variant="ghost"
+          title="Close"
+          className="close_btn"
+          onClick={onClose}
+          icon="fi fi-rr-cross"
+        />
 
         <div className="donate_header">
           <HeartHandshake size={48} className="donate_icon" />
@@ -54,7 +59,7 @@ export const DonateModal = ({ onClose }: DonateModalProps) => {
           <Button
             className="monobank_btn"
             onClick={() =>
-              window.open("https://send.monobank.ua/jar/6zmK5v4wwL", "_blank")
+              void native.openUrl("https://send.monobank.ua/jar/6zmK5v4wwL")
             }
           >
             Support via Monobank ❤️

@@ -1,0 +1,9 @@
+{
+  "name": "Logitech G920 Pedals (Shifter/Pedals Adapter)",
+  "vendorId": "0x1209",
+  "productId": "0xf00d",
+  "numberedReports": { "id": 1, "minLength": 14, "shiftOtherwise": -4 },
+  "throttle": { "offset": 8, "bytes": 2, "max": 4095 },
+  "brake": { "offset": 10, "bytes": 2, "max": 4095 },
+  "clutch": { "offset": 12, "bytes": 2, "max": 4095 }
+}

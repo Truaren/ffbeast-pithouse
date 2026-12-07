@@ -1,18 +1,14 @@
 import "./style.scss";
 
-import { Button } from "@components/ui";
 import { useEffect, useRef } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { toast } from "sonner";
 
 import { ROUTES } from "@/routes";
-import { useDeviceSettingsStore } from "@/stores";
 
 import { useTitleBar } from "../TitleBarContext";
 
 export const MainLayout = () => {
   const { extraContent } = useTitleBar();
-  const resetSection = useDeviceSettingsStore((state) => state.resetSection);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   const location = useLocation();
@@ -25,19 +21,6 @@ export const MainLayout = () => {
       scrollerRef.current.scrollTop = 0;
     }
   }, [location.pathname]);
-
-  const handleResetToDefaults = () => {
-    switch (activeRoute) {
-      case ROUTES.effects:
-        resetSection("effects");
-        break;
-      case ROUTES.base:
-        resetSection("hardware");
-        break;
-    }
-
-    toast.info(`${activeRoute.title} settings have been reset to default.`);
-  };
 
   if (activeRoute?.fullWidth) {
     const FullWidthComponent = activeRoute.component;
@@ -53,21 +36,7 @@ export const MainLayout = () => {
       <div className="settings_panel">
         <div className="title">
           <h1>{activeRoute.title}</h1>
-          <div className="buttons">
-            {extraContent}
-            {activeRoute !== ROUTES.license && !extraContent && (
-              <Button
-                variant="secondary"
-                icon={"icon fi fi-rr-refresh"}
-                style={{
-                  margin: 0,
-                }}
-                onClick={() => handleResetToDefaults()}
-              >
-                Reset
-              </Button>
-            )}
-          </div>
+          <div className="buttons">{extraContent}</div>
         </div>
 
         <div className="scroller" ref={scrollerRef}>

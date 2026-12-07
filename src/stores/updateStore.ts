@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { create } from "zustand";
 
 interface ReleaseInfo {
@@ -69,12 +70,10 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
           },
         });
       } else if (showToastIfLatest) {
-        const { toast } = await import("sonner");
         toast.success("You are on the latest version.");
       }
     } catch (e: unknown) {
       if (showToastIfLatest) {
-        const { toast } = await import("sonner");
         toast.error("Failed to check for updates: " + (e as Error).message);
       }
     } finally {

@@ -1,0 +1,34 @@
+// Styles of <Select>
+.select_comp {
+  height: 2.25rem;
+  min-width: min-content;
+  max-width: 100%;
+  padding: 0 0.6rem;
+  border: 1px solid rgba(var(--text-primary-rgb), 0.28);
+  border-radius: var(--radius-m);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-m);
+  cursor: pointer;
+
+  &.sm {
+    height: 1.75rem;
+    padding: 0 0.4rem;
+    font-size: var(--font-s);
+  }
+
+  &:hover {
+    border-color: rgba(var(--text-primary-rgb), 0.55);
+  }
+
+  // Grid cells may be narrower than the longest option
+  &.shrink {
+    width: 100%;
+    min-width: 0;
+  }
+
+  option {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+  }
+}

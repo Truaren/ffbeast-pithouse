@@ -5,6 +5,10 @@ import { toast } from "sonner";
 
 import { useTitleBar } from "@/components/layout/TitleBarContext";
 import { Button } from "@/components/ui";
+import { errorText } from "@/native";
+import { serverGet, serverPost } from "@/server";
+
+const CACHE_MS = 24 * 60 * 60 * 1000;
 
 // Types for our fetched data API
 interface FetchedGame {
@@ -83,7 +87,9 @@ export const GameCompatibility = () => {
             "ffbeast_games_last_updated",
           );
 
-          if (cachedGames && cachedReviews && cachedLastUpdated) {
+          const cachedAt = Number(localStorage.getItem("ffbeast_games_time"));
+          const isFresh = Date.now() - cachedAt < CACHE_MS;
+          if (isFresh && cachedGames && cachedReviews && cachedLastUpdated) {
             setGamesList(JSON.parse(cachedGames) as GameData[]);
             setAllReviews(JSON.parse(cachedReviews) as FetchedReview[]);
             setLastUpdated(cachedLastUpdated);
@@ -92,23 +98,15 @@ export const GameCompatibility = () => {
           }
         }
 
-        const [gamesRes, reviewsRes] = await Promise.all([
-          fetch("https://summer-snowflake-b8f7.trueaaren.workers.dev/games"),
-          fetch("https://summer-snowflake-b8f7.trueaaren.workers.dev/reviews"),
-        ]);
-
-        if (!gamesRes.ok) throw new Error("Failed to fetch games");
-        // Reviews might fail but we shouldn't break the whole app
-        let allReviewsData: FetchedReview[] = [];
-        if (reviewsRes.ok) {
-          const reviewsData = (await reviewsRes.json()) as {
+        // Missing reviews must not hide the games.
+        const [gamesData, reviewsData] = await Promise.all([
+          serverGet("/games") as Promise<{ games: FetchedGame[] }>,
+          serverGet("/reviews").catch(() => ({ reviews: [] })) as Promise<{
             reviews: FetchedReview[];
-          };
-          allReviewsData = reviewsData.reviews;
-          setAllReviews(allReviewsData);
-        }
-
-        const gamesData = (await gamesRes.json()) as { games: FetchedGame[] };
+          }>,
+        ]);
+        const allReviewsData = reviewsData.reviews;
+        setAllReviews(allReviewsData);
 
         // Map remote data to our UI structure
         const mappedGames: GameData[] = gamesData.games.map((g) => {
@@ -201,8 +199,7 @@ export const GameCompatibility = () => {
 
           return {
             title: g.name,
-            image:
-              g.image || "https://placehold.co/600x300/333/FFF?text=No+Image",
+            image: g.image,
             reviewsCount: gameReviews.length,
             statusLevel,
             statusText,
@@ -229,6 +226,7 @@ export const GameCompatibility = () => {
           JSON.stringify(allReviewsData),
         );
         localStorage.setItem("ffbeast_games_last_updated", now);
+        localStorage.setItem("ffbeast_games_time", String(Date.now()));
 
         // Populate the first game name in the feedback modal safely
         if (mappedGames.length > 0) {
@@ -307,9 +305,6 @@ export const GameCompatibility = () => {
     e.preventDefault();
     setIsSubmitting(true);
 
-    const workerUrl =
-      "https://summer-snowflake-b8f7.trueaaren.workers.dev/reviews";
-
     try {
       const devices =
         formData.usedAdditionalDevices === "Yes" &&
@@ -353,33 +348,23 @@ export const GameCompatibility = () => {
         ],
       };
 
-      const res = await fetch(workerUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      await serverPost("/reviews", payload);
+      toast.success("Feedback successfully submitted!");
+      setIsModalOpen(false);
+      setFormData({
+        username: "",
+        gameName: gamesList[0]?.title || "",
+        gameVersion: "",
+        wheelDetection: "",
+        ffbQuality: "",
+        usedAdditionalDevices: "",
+        additionalDevices: [],
+        requiresAdditionalSettings: "",
+        additionalSettingsText: "",
+        description: "",
       });
-
-      if (res.ok) {
-        toast.success("Feedback successfully submitted!");
-        setIsModalOpen(false);
-        setFormData({
-          username: "",
-          gameName: gamesList[0]?.title || "",
-          gameVersion: "",
-          wheelDetection: "",
-          ffbQuality: "",
-          usedAdditionalDevices: "",
-          additionalDevices: [],
-          requiresAdditionalSettings: "",
-          additionalSettingsText: "",
-          description: "",
-        });
-      } else {
-        toast.error("Submit error: " + res.status);
-      }
     } catch (err) {
-      toast.error("Connection error.");
-      console.error(err);
+      toast.error("Submitting failed", { description: errorText(err) });
     } finally {
       setIsSubmitting(false);
     }
@@ -400,7 +385,7 @@ export const GameCompatibility = () => {
               color: "var(--text-secondary)",
             }}
           >
-            Loading games from Discord...
+            Loading games...
           </div>
         ) : filteredGames.length === 0 ? (
           <div
@@ -421,10 +406,10 @@ export const GameCompatibility = () => {
                 if (game.reviewsCount > 0) {
                   const gameReviews = allReviews.filter(
                     (r) =>
-                      r.game.toLowerCase().trim() ===
+                      r.game?.toLowerCase().trim() ===
                       game.title.toLowerCase().trim(),
                   );
-                  // Sort by newest if there's a timestamp, otherwise leave as is. Let's assume Discord messages ID can sort.
+                  // IDs grow with time, so this puts the newest first.
                   gameReviews.sort((a, b) => b.id.localeCompare(a.id));
                   setSelectedGameReviews({
                     title: game.title,
@@ -436,7 +421,11 @@ export const GameCompatibility = () => {
             >
               <div
                 className="game-image"
-                style={{ backgroundImage: `url('${game.image}')` }}
+                style={
+                  game.image
+                    ? { backgroundImage: `url(${JSON.stringify(game.image)})` }
+                    : undefined
+                }
               ></div>
               <div className="game-content">
                 <div>
@@ -453,7 +442,8 @@ export const GameCompatibility = () => {
                         game.reviewsCount > 0 ? "underline" : "none",
                     }}
                   >
-                    {game.reviewsCount} user reviews
+                    {game.reviewsCount} user{" "}
+                    {game.reviewsCount === 1 ? "review" : "reviews"}
                   </span>
                   <div
                     style={{
@@ -462,8 +452,9 @@ export const GameCompatibility = () => {
                       backgroundColor: "var(--border)",
                     }}
                   ></div>
-                  <button
-                    className="card-feedback-btn-small"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       setFormData((prev) => ({
@@ -475,7 +466,7 @@ export const GameCompatibility = () => {
                     title="Submit Feedback for this game"
                   >
                     Leave Review
-                  </button>
+                  </Button>
                 </div>
               </div>
               <div className="right-panel">
@@ -496,7 +487,7 @@ export const GameCompatibility = () => {
                     fontWeight: "bold",
                   }}
                 >
-                  AVERAGE COMPATIBILITY: {game.statusText.toUpperCase()}
+                  Compatibility: {game.statusText}
                 </div>
 
                 <div
@@ -777,13 +768,9 @@ export const GameCompatibility = () => {
                 >
                   Cancel
                 </Button>
-                <button
-                  type="submit"
-                  className="button_comp primary"
-                  disabled={isSubmitting}
-                >
+                <Button variant="primary" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? "Sending..." : "Submit Feedback"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

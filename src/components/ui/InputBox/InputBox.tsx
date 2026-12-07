@@ -1,5 +1,7 @@
 import "./style.scss";
 
+import { useId } from "react";
+
 interface InputBoxProps {
   label?: string;
   type?: "text" | "password" | "email" | "number";
@@ -19,11 +21,13 @@ export const InputBox = ({
   disabled = false,
   onValueChange,
 }: InputBoxProps) => {
+  const id = useId();
+
   return (
     <div className={`input_box ${disabled ? "disabled" : ""}`}>
-      <label htmlFor="input">{label}</label>
+      <label htmlFor={id}>{label}</label>
       <input
-        id="input"
+        id={id}
         type={type}
         value={value}
         readOnly={readonly}

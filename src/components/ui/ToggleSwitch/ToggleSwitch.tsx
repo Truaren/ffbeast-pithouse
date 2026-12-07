@@ -1,36 +1,33 @@
-import "./style.scss";
-
 export interface ToggleSwitchProps {
   label: string;
+  /** For switches whose name already stands beside them. */
+  hideLabel?: boolean;
   checked: boolean;
+  size?: "sm" | "md";
   disabled?: boolean;
-  onToggle?: (checked: boolean) => void;
+  onToggle: (checked: boolean) => void;
 }
 
 export const ToggleSwitch = ({
   label,
+  hideLabel = false,
   checked,
+  size = "md",
   disabled = false,
   onToggle,
-}: ToggleSwitchProps) => {
-  const handleChange = () => {
-    if (disabled) return;
-    onToggle?.(!checked);
-  };
-
-  return (
-    <div className="toggle-wrapper">
-      <button
-        type="button"
-        role="switch"
-        className={`toggle ${checked ? "checked" : ""} ${
-          disabled ? "disabled" : ""
-        }`}
-        onClick={handleChange}
-      >
-        <span className="slider" />
-      </button>
-      {label && <span className="label">{label}</span>}
-    </div>
-  );
-};
+}: ToggleSwitchProps) => (
+  <label className="toggle-wrapper">
+    <button
+      type="button"
+      role="switch"
+      className={`toggle ${size}`}
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onToggle(!checked)}
+    >
+      <span className="knob" />
+    </button>
+    {!hideLabel && label}
+  </label>
+);

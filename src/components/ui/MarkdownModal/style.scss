@@ -12,7 +12,7 @@
 .md_modal {
   background: var(--card-bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   width: 90%;
   max-width: 800px;
   max-height: 85vh;
@@ -30,26 +30,10 @@
   flex-shrink: 0;
 
   h2 {
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     font-weight: 700;
     margin: 0;
     color: var(--text-primary);
-  }
-
-  .md_modal_close {
-    background: none;
-    border: none;
-    font-size: 1.1rem;
-    cursor: pointer;
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: color 0.15s;
-
-    &:hover {
-      color: var(--text-primary);
-    }
   }
 }
 
@@ -57,7 +41,7 @@
   padding: 1.5rem;
   overflow-y: auto;
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: var(--font-m);
   line-height: 1.6;
 
   /* Basic GitHub-flavor Markdown reset for the ReactMarkdown renderer */
@@ -80,12 +64,12 @@
     padding-bottom: 0.3em;
   }
   h2 {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
     border-bottom: 1px solid var(--border);
     padding-bottom: 0.3em;
   }
   h3 {
-    font-size: 1.1rem;
+    font-size: 1.125rem;
   }
 
   p {
@@ -113,7 +97,7 @@
   pre {
     background: rgba(var(--text-primary-rgb), 0.05);
     padding: 1rem;
-    border-radius: 6px;
+    border-radius: var(--radius-s);
     overflow-x: auto;
     border: 1px solid var(--border);
     margin-bottom: 1em;
@@ -122,7 +106,7 @@
       background: none;
       padding: 0;
       border: none;
-      font-size: 0.85rem;
+      font-size: var(--font-m);
     }
   }
 

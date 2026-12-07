@@ -1,61 +1,45 @@
-/**
- * Pedals.tsx — Full FEEL-VR Pedal curve editor + calibration
- * Logic ported from FEEL-VR Control reference app
- */
 import "./style.scss";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { MarkdownModal } from "@/components/ui";
-
-// ─── IPC helper ───────────────────────────────────────────────────────────────
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-interface IpcRenderer {
-  invoke: (ch: string, ...a: any[]) => Promise<any>;
-  on: (ch: string, fn: (...a: any[]) => void) => void;
-  removeListener: (ch: string, fn: (...a: any[]) => void) => void;
-}
-function getIpc(): IpcRenderer | null {
-  const win = window as unknown as {
-    require?: (m: string) => { ipcRenderer: IpcRenderer };
-  };
-  return win.require ? win.require("electron").ipcRenderer : null;
-}
+import {
+  Button,
+  MarkdownModal,
+  RangeInput,
+  Select,
+  ToggleSwitch,
+} from "@/components/ui";
+import { errorText, native, onNative } from "@/native";
+import {
+  getRange,
+  type PedalConfig,
+  type PedalName,
+  type PedalPlugin,
+  type PedalStatus,
+  type Range,
+  withDeadzones,
+  withRange,
+} from "@/pedals";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Pt = [number, number];
-type PedalName = "clutch" | "brake" | "throttle";
 type Preset = "linear" | "exp" | "log" | "s-curve" | "custom";
 
-interface PluginInfo {
-  id: string;
-  name: string;
-  vendorId?: number;
-  productId?: number;
-  isDefault?: boolean;
-}
-
-interface PedalConfig {
-  throtl_min: number;
-  throtl_max: number;
-  brake_min: number;
-  brake_max: number;
-  clutch_min: number;
-  clutch_max: number;
-}
-interface DeadzoneState {
-  min: number;
-  max: number;
-}
 interface CalibrationState {
-  active: boolean;
+  /** The pedal being calibrated, if any. */
   pedal: PedalName | null;
   minRaw: number | null;
   maxRaw: number | null;
   ignoreUntil: number;
 }
+
+const NO_CALIBRATION: CalibrationState = {
+  pedal: null,
+  minRaw: null,
+  maxRaw: null,
+  ignoreUntil: 0,
+};
 
 const PEDALS: PedalName[] = ["clutch", "brake", "throttle"];
 const DEFAULT_LABELS: Record<PedalName, string> = {
@@ -74,17 +58,7 @@ const SVG_W = 300,
   SVG_H = 200,
   PAD = 10;
 
-function defaultPts(): Pt[] {
-  return [
-    [0, 1],
-    [0.25, 0.75],
-    [0.5, 0.5],
-    [0.75, 0.25],
-    [1, 0],
-  ];
-}
-
-const PRESETS: Record<Preset, Pt[]> = {
+const PRESETS: Record<Exclude<Preset, "custom">, Pt[]> = {
   linear: [
     [0, 1],
     [0.25, 0.75],
@@ -113,14 +87,16 @@ const PRESETS: Record<Preset, Pt[]> = {
     [0.75, 0.15],
     [1, 0],
   ],
-  custom: [
-    [0, 1],
-    [0.25, 0.75],
-    [0.5, 0.5],
-    [0.75, 0.25],
-    [1, 0],
-  ],
 };
+
+/** The preset a curve equals, or "custom". */
+function presetOf(pts: Pt[]): Preset {
+  const curve = JSON.stringify(pts);
+  const match = Object.entries(PRESETS).find(
+    ([, preset]) => JSON.stringify(preset) === curve,
+  );
+  return match ? (match[0] as Preset) : "custom";
+}
 
 function buildSplinePath(pts: Pt[]): string {
   if (pts.length < 2) return "";
@@ -152,29 +128,48 @@ function applyCurve(pts: Pt[], t: number): number {
 }
 
 // ─── Persistence ──────────────────────────────────────────────────────────────
-const STORAGE_KEY = "pithouse_pedal_settings_v2";
 interface SavedSettings {
   curves: Record<PedalName, Pt[]>;
   reversed: Record<PedalName, boolean>;
-  deadzones: Record<PedalName, DeadzoneState>;
-  rawConfig: PedalConfig | null;
+  deadzones: Record<PedalName, Range>;
+  /** Calibrated range without dead zones. */
+  calibrated: PedalConfig | null;
   labels: Record<PedalName, string>;
   hidden: Record<PedalName, boolean>;
 }
-function loadSettings(): SavedSettings | null {
+
+const forEachPedal = <T,>(value: T): Record<PedalName, T> => ({
+  clutch: value,
+  brake: value,
+  throttle: value,
+});
+
+const defaultSettings = (): SavedSettings => ({
+  curves: forEachPedal(PRESETS.linear),
+  reversed: forEachPedal(false),
+  deadzones: forEachPedal({ min: 0, max: 0 }),
+  calibrated: null,
+  labels: DEFAULT_LABELS,
+  hidden: forEachPedal(false),
+});
+
+/** Raw values differ between pedal models, so each has its own settings. */
+const storageKey = (plugin: string) => `pithouse_pedals_v3:${plugin}`;
+
+function loadSettings(plugin: string): SavedSettings {
   try {
-    const r = localStorage.getItem(STORAGE_KEY);
-    return r ? (JSON.parse(r) as SavedSettings) : null;
+    const stored = localStorage.getItem(storageKey(plugin));
+    return {
+      ...defaultSettings(),
+      ...(stored ? (JSON.parse(stored) as Partial<SavedSettings>) : {}),
+    };
   } catch {
-    return null;
+    return defaultSettings();
   }
 }
-function saveSettings(s: SavedSettings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-  } catch {
-    /* noop */
-  }
+
+function saveSettings(plugin: string, settings: SavedSettings) {
+  localStorage.setItem(storageKey(plugin), JSON.stringify(settings));
 }
 
 // ─── Preset Icons ─────────────────────────────────────────────────────────────
@@ -404,20 +399,20 @@ const CurveEditor = ({
 // ─── Calibration Modal ────────────────────────────────────────────────────────
 const CalibModal = ({
   cal,
-  min,
-  max,
+  full,
   onFinish,
   onCancel,
 }: {
   cal: CalibrationState;
-  min: number | null;
-  max: number | null;
+  /** What the pedal can report at most. */
+  full: Range;
   onFinish: () => void;
   onCancel: () => void;
 }) => {
-  if (!cal.active || !cal.pedal) return null;
+  if (!cal.pedal) return null;
   const color = PEDAL_COLORS[cal.pedal];
-  const range = min !== null && max !== null ? max - min : 0;
+  const { minRaw: min, maxRaw: max } = cal;
+  const span = full.max - full.min || 1;
   return (
     <div className="cal_modal_overlay">
       <div className="cal_modal">
@@ -426,45 +421,48 @@ const CalibModal = ({
             Calibrating{" "}
             <span style={{ color }}>{DEFAULT_LABELS[cal.pedal]}</span>
           </h2>
-          <button className="cal_modal_close" onClick={onCancel}>
-            <i className="fi fi-rr-cross" />
-          </button>
+          <Button
+            variant="ghost"
+            title="Close"
+            onClick={onCancel}
+            icon="fi fi-rr-cross"
+          />
         </div>
         <p className="cal_modal_desc">
           Fully release the pedal, then press it to the floor a few times.
         </p>
-        <div className="cal_live_bar_track">
-          <div
-            className="cal_live_bar_fill"
-            style={{ width: `${range > 0 ? 100 : 0}%`, background: color }}
-          />
+        <div className="cal_range" title="Travel reached so far">
+          {min !== null && max !== null && (
+            <div
+              style={{
+                left: `${((min - full.min) / span) * 100}%`,
+                width: `${((max - min) / span) * 100}%`,
+                background: color,
+              }}
+            />
+          )}
         </div>
         <div className="cal_stats">
-          <div className="cal_stat">
-            <span>Min RAW</span>
-            <strong>{min ?? "—"}</strong>
-          </div>
-          <div className="cal_stat">
-            <span>Max RAW</span>
-            <strong>{max ?? "—"}</strong>
-          </div>
-          <div className="cal_stat">
-            <span>Range</span>
-            <strong>{min !== null && max !== null ? max - min : "—"}</strong>
-          </div>
+          {(
+            [
+              ["Min RAW", min],
+              ["Max RAW", max],
+              ["Range", min !== null && max !== null ? max - min : null],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="cal_stat">
+              <span>{label}</span>
+              <strong>{value ?? "—"}</strong>
+            </div>
+          ))}
         </div>
         <div className="cal_modal_btns">
-          <button className="cal_cancel_btn" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            className="cal_done_btn"
-            onClick={onFinish}
-            disabled={min === null}
-            style={{ background: color }}
-          >
+          </Button>
+          <Button variant="primary" onClick={onFinish} disabled={min === null}>
             Save Calibration
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -477,7 +475,7 @@ interface CardProps {
   pts: Pt[];
   preset: Preset;
   reversed: boolean;
-  dz: DeadzoneState;
+  dz: Range;
   liveRatio: number;
   liveInput: number;
   isConnected: boolean;
@@ -513,9 +511,13 @@ const PedalCard = (p: CardProps) => {
           <span className="pedal_hidden_label">
             {p.label} <em>(hidden)</em>
           </span>
-          <button className="card_icon_btn" onClick={p.onHide} title="Show">
-            <i className="fi fi-rr-eye" />
-          </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={p.onHide}
+            title="Show"
+            icon="fi fi-rr-eye"
+          />
         </div>
       </div>
     );
@@ -560,23 +562,27 @@ const PedalCard = (p: CardProps) => {
           {p.isConnected ? `${Math.round(p.liveRatio * 100)}%` : "—%"}
         </span>
         <div className="card_header_actions">
-          <button
-            className="card_icon_btn"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setEditing(true)}
             title="Rename"
-          >
-            <i className="fi fi-rr-pencil" />
-          </button>
-          <button
-            className="card_icon_btn"
+            icon="fi fi-rr-pencil"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setCollapsed((v) => !v)}
             title={collapsed ? "Expand" : "Collapse"}
-          >
-            <i className={`fi fi-rr-angle-${collapsed ? "down" : "up"}`} />
-          </button>
-          <button className="card_icon_btn" onClick={p.onHide} title="Hide">
-            <i className="fi fi-rr-eye-crossed" />
-          </button>
+            icon={`fi fi-rr-angle-${collapsed ? "down" : "up"}`}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={p.onHide}
+            title="Hide"
+            icon="fi fi-rr-eye-crossed"
+          />
         </div>
       </div>
 
@@ -602,10 +608,7 @@ const PedalCard = (p: CardProps) => {
           <CurveEditor
             pedal={p.pedal}
             pts={p.pts}
-            onChange={(pts) => {
-              p.onPts(pts);
-              p.onPreset("custom");
-            }}
+            onChange={p.onPts}
             liveRatio={p.liveInput}
           />
 
@@ -619,56 +622,37 @@ const PedalCard = (p: CardProps) => {
 
           {/* Controls row: Reverse + DZ + Calibrate in a tighter layout */}
           <div className="card_bottom_grid">
-            <label className="card_reverse_row">
-              <span className="dz_label">Reverse</span>
-              <label className="toggle_switch">
-                <input
-                  type="checkbox"
-                  checked={p.reversed}
-                  onChange={(e) => p.onReverse(e.target.checked)}
-                />
-                <span className="toggle_slider" />
-              </label>
-              <span className="toggle_state_txt">
-                {p.reversed ? "On" : "Off"}
-              </span>
-            </label>
+            <ToggleSwitch
+              size="sm"
+              label="Reverse"
+              checked={p.reversed}
+              onToggle={p.onReverse}
+            />
 
             <div className="dz_compact">
-              <div className="dz_row">
-                <span className="dz_label">Min DZ</span>
-                <input
-                  type="range"
-                  className="dz_slider"
-                  min={0}
-                  max={25}
-                  value={p.dz.min}
-                  onChange={(e) => p.onDzChange("min", +e.target.value)}
-                  onMouseUp={p.onDzCommit}
-                  onTouchEnd={p.onDzCommit}
-                />
-                <span className="dz_val">{p.dz.min}%</span>
-              </div>
-              <div className="dz_row">
-                <span className="dz_label">Max DZ</span>
-                <input
-                  type="range"
-                  className="dz_slider"
-                  min={0}
-                  max={25}
-                  value={p.dz.max}
-                  onChange={(e) => p.onDzChange("max", +e.target.value)}
-                  onMouseUp={p.onDzCommit}
-                  onTouchEnd={p.onDzCommit}
-                />
-                <span className="dz_val">{p.dz.max}%</span>
-              </div>
+              {(["min", "max"] as const).map((side) => (
+                <div key={side} className="dz_row">
+                  <span className="dz_label">
+                    {side === "min" ? "Min DZ" : "Max DZ"}
+                  </span>
+                  <RangeInput
+                    size="sm"
+                    label={`${p.label}: ${side} dead zone`}
+                    min={0}
+                    max={25}
+                    value={p.dz[side]}
+                    onInput={(v) => p.onDzChange(side, v)}
+                    onCommit={p.onDzCommit}
+                  />
+                  <span className="dz_val">{p.dz[side]}%</span>
+                </div>
+              ))}
             </div>
 
             <div className="calibrate_row">
-              <button
-                className={`cal_btn ${isCalibrating ? "calibrating" : ""}`}
-                style={isCalibrating ? { borderColor: color, color } : {}}
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={p.onCalibrate}
                 disabled={!p.isConnected}
               >
@@ -680,7 +664,7 @@ const PedalCard = (p: CardProps) => {
                 ) : (
                   "Start Calibrating"
                 )}
-              </button>
+              </Button>
               {p.configMinMax && (
                 <div className="cal_debug_row">
                   MIN: {p.configMinMax.min} · MAX: {p.configMinMax.max}
@@ -709,7 +693,7 @@ const StatusBar = ({
   onShowReadme,
 }: {
   connected: boolean;
-  plugins: PluginInfo[];
+  plugins: PedalPlugin[];
   activeId: string;
   setActiveId: (s: string) => void;
   onLoad: () => void;
@@ -724,7 +708,9 @@ const StatusBar = ({
     <div className="pedal_status_indicator">
       <div className={`status_dot ${connected ? "connected" : ""}`} />
     </div>
-    <button
+    <Button
+      variant="secondary"
+      size="sm"
       className={`debug_record_btn ${isRecording ? "recording" : ""}`}
       onClick={onToggleRecord}
       disabled={!connected}
@@ -732,506 +718,283 @@ const StatusBar = ({
     >
       <div className="record_dot" />
       {isRecording ? "Stop Recording" : "Debug Record"}
-    </button>
-    <button className="help_btn" onClick={onShowReadme}>
+    </Button>
+    <Button variant="secondary" size="sm" onClick={onShowReadme}>
       How to add
-    </button>
-    <span style={{ opacity: 0.4, margin: "0 6px", flex: 1 }}></span>
-    <span className="dz_label">Config:</span>
-    <select
-      className="pedal_plugin_select"
+    </Button>
+    <span className="bar_spacer" />
+    <span>Config:</span>
+    <Select
+      size="sm"
+      label="Pedal definition"
       value={activeId}
-      onChange={(e) => setActiveId(e.target.value)}
-    >
-      {plugins.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-          {p.isDefault ? " (default)" : ""}
-        </option>
-      ))}
-    </select>
-    <button
-      className={`plugin_load_btn ${loading ? "loading" : ""}`}
-      onClick={onLoad}
-      disabled={loading}
-    >
-      {loading ? (
-        <span className="plugin_load_spinner" />
-      ) : (
-        <i className="fi fi-sr-refresh" />
-      )}
+      options={plugins.map((p) => ({ value: p.id, label: p.name }))}
+      onChange={setActiveId}
+    />
+    <Button variant="tonal" size="sm" onClick={onLoad} disabled={loading}>
+      <i className="fi fi-sr-refresh" />
       {loading ? "Loading…" : "Load"}
-    </button>
+    </Button>
     {hiddenCount > 0 && (
-      <button className="show_all_btn" onClick={onShowAll}>
+      <Button variant="secondary" size="sm" onClick={onShowAll}>
         Show all ({hiddenCount} hidden)
-      </button>
+      </Button>
     )}
   </div>
 );
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
-export const Pedals = () => {
-  const [isConnected, setIsConnected] = useState(false);
-  const [config, setConfig] = useState<PedalConfig | null>(null);
-  const [rawConfig, setRawConfig] = useState<PedalConfig | null>(null);
-  const [curves, setCurves] = useState<Record<PedalName, Pt[]>>({
-    clutch: defaultPts(),
-    brake: defaultPts(),
-    throttle: defaultPts(),
-  });
-  const [presets, setPresets] = useState<Record<PedalName, Preset>>({
-    clutch: "custom",
-    brake: "custom",
-    throttle: "custom",
-  });
-  const [reversed, setReversed] = useState<Record<PedalName, boolean>>({
-    clutch: false,
-    brake: false,
-    throttle: false,
-  });
-  const [deadzones, setDeadzones] = useState<Record<PedalName, DeadzoneState>>({
-    clutch: { min: 0, max: 0 },
-    brake: { min: 0, max: 0 },
-    throttle: { min: 0, max: 0 },
-  });
-  const [labels, setLabels] =
-    useState<Record<PedalName, string>>(DEFAULT_LABELS);
-  const [hidden, setHidden] = useState<Record<PedalName, boolean>>({
-    clutch: false,
-    brake: false,
-    throttle: false,
-  });
-  const [telemetryLive, setTelemetryLive] = useState<Record<PedalName, number>>(
-    { throttle: 0, brake: 0, clutch: 0 },
-  );
-  const [cal, setCal] = useState<CalibrationState>({
-    active: false,
-    pedal: null,
-    minRaw: null,
-    maxRaw: null,
-    ignoreUntil: 0,
-  });
-  const [plugins, setPlugins] = useState<PluginInfo[]>([
-    { id: "pedals", name: "FEEL-VR Pedals", isDefault: true },
-  ]);
-  const [activePlugin, setActivePlugin] = useState("pedals");
-  const [pluginLoading, setPluginLoading] = useState(false);
-  const [isRecordingDebug, setIsRecordingDebug] = useState(false);
-  const [showReadme, setShowReadme] = useState(false);
-  const [readmeContent, setReadmeContent] = useState("");
-  const calRef = useRef(cal);
-  calRef.current = cal;
+const ZERO = { clutch: 0, brake: 0, throttle: 0 };
 
-  // Load settings
-  useEffect(() => {
-    const s = loadSettings();
-    if (s) {
-      if (s.curves) setCurves(s.curves);
-      if (s.reversed) setReversed(s.reversed);
-      if (s.deadzones) setDeadzones(s.deadzones);
-      if (s.rawConfig) setRawConfig(s.rawConfig);
-      if (s.labels) setLabels(s.labels);
-      if (s.hidden) setHidden(s.hidden);
+export const Pedals = () => {
+  const [status, setStatus] = useState<PedalStatus | null>(null);
+  const [settings, setSettings] = useState<SavedSettings>(defaultSettings);
+  const [telemetry, setTelemetry] = useState<Record<PedalName, number>>(ZERO);
+  const [cal, setCal] = useState<CalibrationState>(NO_CALIBRATION);
+  const [selected, setSelected] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [readme, setReadme] = useState<string | null>(null);
+
+  const active = status?.active;
+  const config = status?.config ?? null;
+  const isConnected = status?.connected ?? false;
+  const { curves, reversed, deadzones, labels, hidden } = settings;
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await native.pedalsStatus();
+      setStatus(next);
+      setSelected(next.active);
+      setSettings(loadSettings(next.active));
+    } catch (e) {
+      toast.error("Pedals", { description: errorText(e) });
     }
   }, []);
 
-  // IPC setup
   useEffect(() => {
-    const ipc = getIpc();
-    if (!ipc) return;
-
-    // Check status and immediately load config if already connected at mount time
-    void ipc.invoke("pedals:getStatus").then((s: { connected: boolean }) => {
-      const alreadyConnected = s?.connected ?? false;
-      setIsConnected(alreadyConnected);
-      if (alreadyConnected) {
-        void ipc
-          .invoke("pedals:getConfig")
-          .then((res: { success: boolean; config: PedalConfig }) => {
-            if (res.success && res.config) {
-              setConfig(res.config);
-              setRawConfig((prev) => prev ?? res.config);
-            }
-          });
-      }
-    });
-    void ipc
-      .invoke("pedals:listPlugins")
-      .then((l: PluginInfo[]) => {
-        if (l?.length) setPlugins(l);
-      })
-      .catch(() => undefined);
-    const onConnected = () => {
-      setIsConnected(true);
-      toast.success("Pedals connected");
-      void ipc
-        .invoke("pedals:getConfig")
-        .then((res: { success: boolean; config: PedalConfig }) => {
-          if (res.success && res.config) {
-            setConfig(res.config);
-            setRawConfig((prev) => prev ?? res.config);
-          }
+    const stops = [
+      onNative("pedals:connected", () => void refresh()),
+      onNative("pedals:disconnected", () => {
+        setTelemetry(ZERO);
+        setCal(NO_CALIBRATION);
+        setIsRecording(false);
+        void refresh();
+      }),
+      onNative("pedals:live", (live) => {
+        setTelemetry(live.telemetry);
+        setCal((c) => {
+          if (!c.pedal || Date.now() < c.ignoreUntil) return c;
+          const raw = live.raw[c.pedal];
+          const minRaw = Math.min(c.minRaw ?? raw, raw);
+          const maxRaw = Math.max(c.maxRaw ?? raw, raw);
+          return minRaw === c.minRaw && maxRaw === c.maxRaw
+            ? c
+            : { ...c, minRaw, maxRaw };
         });
-    };
-    const onDisconnected = () => {
-      setIsConnected(false);
-      setTelemetryLive({ throttle: 0, brake: 0, clutch: 0 });
-    };
-    const onLiveData = (
-      _: unknown,
-      data: {
-        raw: { axis1: number; axis2: number; axis3: number };
-        telemetry?: { throttle: number; brake: number; clutch: number };
-      },
-    ) => {
-      const { axis1, axis2, axis3 } = data.raw;
-      if (data.telemetry) setTelemetryLive(data.telemetry);
-      const c = calRef.current;
-      if (c.active && c.pedal && Date.now() >= c.ignoreUntil) {
-        const rv =
-          c.pedal === "throttle" ? axis1 : c.pedal === "brake" ? axis2 : axis3;
-        setCal((prev) => ({
-          ...prev,
-          minRaw: prev.minRaw === null ? rv : Math.min(prev.minRaw, rv),
-          maxRaw: prev.maxRaw === null ? rv : Math.max(prev.maxRaw, rv),
-        }));
-      }
-    };
-    ipc.on("pedals:connected", onConnected);
-    ipc.on("pedals:disconnected", onDisconnected);
-    ipc.on("pedals:liveData", onLiveData);
+      }),
+    ];
+    // Asks the backend, so the state is set after the effect has run.
+    const timer = setTimeout(() => void refresh(), 0);
     return () => {
-      ipc.removeListener("pedals:connected", onConnected);
-      ipc.removeListener("pedals:disconnected", onDisconnected);
-      ipc.removeListener("pedals:liveData", onLiveData);
+      clearTimeout(timer);
+      stops.forEach((stop) => stop());
     };
-  }, []);
+  }, [refresh]);
 
-  const getRatio = (pedal: PedalName) => {
-    const rawRatio = telemetryLive[pedal] ?? 0;
-    const inp = reversed[pedal] ? 1 - rawRatio : rawRatio;
-    return { input: inp, output: applyCurve(curves[pedal], inp) };
+  const update = (patch: Partial<SavedSettings>, persist = true) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    if (active && persist) saveSettings(active, next);
+  };
+
+  const writeConfig = async (next: PedalConfig, save: boolean) => {
+    await native.pedalsSetConfig(next, save);
+    if (save) setStatus((s) => s && { ...s, config: next });
   };
 
   const handleLoadPlugin = async () => {
-    const ipc = getIpc();
-    if (!ipc) return;
-    setPluginLoading(true);
+    setIsLoading(true);
     try {
-      const res = (await ipc.invoke("pedals:loadPlugin", activePlugin)) as {
-        success: boolean;
-        name?: string;
-        connected?: boolean;
-        error?: string;
-      };
-      if (res.success) {
-        if (res.connected) {
-          setIsConnected(true);
-          // Reload config from device with new plugin
-          const cfgRes = (await ipc.invoke("pedals:getConfig")) as {
-            success: boolean;
-            config: PedalConfig;
-          };
-          if (cfgRes.success && cfgRes.config) {
-            setConfig(cfgRes.config);
-            setRawConfig((prev) => prev ?? cfgRes.config);
-          }
-        } else {
-          setIsConnected(false);
-          toast.info(`Plugin loaded — pedals not connected`);
-        }
-      } else {
-        toast.error("Load failed: " + (res.error ?? "unknown"));
-      }
+      await native.pedalsSelect(selected);
+      await refresh();
+    } catch (e) {
+      toast.error("Load failed", { description: errorText(e) });
     } finally {
-      setPluginLoading(false);
+      setIsLoading(false);
     }
-  };
-
-  const persist = useCallback(
-    (
-      c: Record<PedalName, Pt[]>,
-      r: Record<PedalName, boolean>,
-      d: Record<PedalName, DeadzoneState>,
-      rc: PedalConfig | null,
-      l: Record<PedalName, string>,
-      h: Record<PedalName, boolean>,
-    ) => {
-      saveSettings({
-        curves: c,
-        reversed: r,
-        deadzones: d,
-        rawConfig: rc,
-        labels: l,
-        hidden: h,
-      });
-    },
-    [],
-  );
-
-  const handlePts = (pedal: PedalName, pts: Pt[]) => {
-    const n = { ...curves, [pedal]: pts };
-    setCurves(n);
-    persist(n, reversed, deadzones, rawConfig, labels, hidden);
-  };
-  const handlePreset = (pedal: PedalName, pr: Preset) => {
-    setPresets((p) => ({ ...p, [pedal]: pr }));
-    if (pr !== "custom") {
-      const n = { ...curves, [pedal]: PRESETS[pr].map((pt) => [...pt] as Pt) };
-      setCurves(n);
-      persist(n, reversed, deadzones, rawConfig, labels, hidden);
-    }
-  };
-  const handleReverse = (pedal: PedalName, v: boolean) => {
-    const n = { ...reversed, [pedal]: v };
-    setReversed(n);
-    persist(curves, n, deadzones, rawConfig, labels, hidden);
-  };
-  const handleDzChange = (pedal: PedalName, w: "min" | "max", v: number) =>
-    setDeadzones((prev) => ({ ...prev, [pedal]: { ...prev[pedal], [w]: v } }));
-  const handleRename = (pedal: PedalName, s: string) => {
-    const n = { ...labels, [pedal]: s };
-    setLabels(n);
-    persist(curves, reversed, deadzones, rawConfig, n, hidden);
-  };
-  const toggleHide = (pedal: PedalName) => {
-    const n = { ...hidden, [pedal]: !hidden[pedal] };
-    setHidden(n);
-    persist(curves, reversed, deadzones, rawConfig, labels, n);
-  };
-  const showAll = () => {
-    const n = { clutch: false, brake: false, throttle: false };
-    setHidden(n);
-    persist(curves, reversed, deadzones, rawConfig, labels, n);
   };
 
   const handleDzCommit = async (pedal: PedalName) => {
-    if (!rawConfig || !config) return;
-    const ipc = getIpc();
-    if (!ipc) return;
-    const dz = deadzones[pedal],
-      nc = { ...config };
-    if (pedal === "throttle") {
-      const dist = rawConfig.throtl_max - rawConfig.throtl_min;
-      nc.throtl_max = Math.round(rawConfig.throtl_max - dist * (dz.min / 100));
-      nc.throtl_min = Math.round(rawConfig.throtl_min + dist * (dz.max / 100));
-    } else if (pedal === "brake") {
-      const dist = rawConfig.brake_max - rawConfig.brake_min;
-      nc.brake_min = Math.round(rawConfig.brake_min + dist * (dz.min / 100));
-      nc.brake_max = Math.round(rawConfig.brake_max - dist * (dz.max / 100));
-    } else {
-      const dist = rawConfig.clutch_max - rawConfig.clutch_min;
-      nc.clutch_min = Math.round(rawConfig.clutch_min + dist * (dz.min / 100));
-      nc.clutch_max = Math.round(rawConfig.clutch_max - dist * (dz.max / 100));
-    }
-    const res = (await ipc.invoke("pedals:setConfig", nc)) as {
-      success: boolean;
-    };
-    if (res.success) {
-      setConfig(nc);
-      await ipc.invoke("pedals:saveConfig");
-      persist(curves, reversed, deadzones, rawConfig, labels, hidden);
+    if (!config || !active) return;
+    const full = settings.calibrated ?? config;
+    const inverted =
+      status?.plugins.find((p) => p.id === active)?.inverted[pedal] ?? false;
+    const range = withDeadzones(
+      getRange(full, pedal),
+      deadzones[pedal],
+      inverted,
+    );
+    try {
+      await writeConfig(withRange(config, pedal, range), true);
+      update({ calibrated: full });
       toast.success("Deadzone applied");
+    } catch (e) {
+      toast.error("Deadzone was not applied", { description: errorText(e) });
     }
   };
 
   const openCalibration = async (pedal: PedalName) => {
-    if (!isConnected || !config) return;
-    const ipc = getIpc();
-    if (!ipc) return;
-    const t = { ...config };
-    const def = (await ipc.invoke("pedals:getDefaults")) as PedalConfig | null;
-    if (pedal === "throttle") {
-      t.throtl_min = def?.throtl_min ?? 0;
-      t.throtl_max = def?.throtl_max ?? 16384;
-    } else if (pedal === "brake") {
-      t.brake_min = def?.brake_min ?? 0;
-      t.brake_max = def?.brake_max ?? 16777216;
-    } else {
-      t.clutch_min = def?.clutch_min ?? 0;
-      t.clutch_max = def?.clutch_max ?? 16384;
+    if (!config || !status?.defaults) {
+      toast.error("The calibration of these pedals is not accessible.");
+      return;
     }
-    await ipc.invoke("pedals:setConfig", t);
-    setCal({
-      active: true,
-      pedal,
-      minRaw: null,
-      maxRaw: null,
-      ignoreUntil: Date.now() + 250,
-    });
+    try {
+      // Full range, so the pedals report unscaled values meanwhile.
+      const full = getRange(status.defaults, pedal);
+      await writeConfig(withRange(config, pedal, full), false);
+      setCal({
+        pedal,
+        minRaw: null,
+        maxRaw: null,
+        ignoreUntil: Date.now() + 250,
+      });
+    } catch (e) {
+      toast.error("Calibration failed", { description: errorText(e) });
+    }
+  };
+
+  const cancelCalibration = async () => {
+    setCal(NO_CALIBRATION);
+    if (config) await writeConfig(config, false).catch(console.error);
   };
 
   const finishCalibration = async () => {
-    const { pedal, minRaw, maxRaw } = calRef.current;
-    setCal((p) => ({ ...p, active: false }));
-    const ipc = getIpc();
-    if (!pedal || minRaw === null || maxRaw === null || !config || !ipc) {
-      toast.warning("No data — cancelled");
-      if (config && ipc) await ipc.invoke("pedals:setConfig", config);
+    const { pedal, minRaw, maxRaw } = cal;
+    if (!config || !pedal || minRaw === null || maxRaw === null) return;
+    if (minRaw === maxRaw) {
+      toast.warning("The pedal did not move. Press it fully a few times.");
       return;
     }
-    const nc = { ...config };
-    if (pedal === "throttle") {
-      nc.throtl_min = minRaw;
-      nc.throtl_max = maxRaw;
-    } else if (pedal === "brake") {
-      nc.brake_min = minRaw;
-      nc.brake_max = maxRaw;
-    } else {
-      nc.clutch_min = minRaw;
-      nc.clutch_max = maxRaw;
-    }
-    const res = (await ipc.invoke("pedals:setConfig", nc)) as {
-      success: boolean;
-      error?: string;
-    };
-    if (res.success) {
-      toast.success("Calibration saved ✓");
-      setConfig(nc);
-      const nr = { ...(rawConfig ?? config), ...nc };
-      setRawConfig(nr);
-      await ipc.invoke("pedals:saveConfig");
-      const nd = { ...deadzones, [pedal]: { min: 0, max: 0 } };
-      setDeadzones(nd);
-      persist(curves, reversed, nd, nr, labels, hidden);
-    } else {
-      toast.error("Save failed: " + (res.error ?? "unknown"));
-      await ipc.invoke("pedals:setConfig", config);
+    const range = { min: minRaw, max: maxRaw };
+    setCal(NO_CALIBRATION);
+    try {
+      await writeConfig(withRange(config, pedal, range), true);
+      update({
+        calibrated: withRange(settings.calibrated ?? config, pedal, range),
+        deadzones: { ...deadzones, [pedal]: { min: 0, max: 0 } },
+      });
+      toast.success("Calibration saved");
+    } catch (e) {
+      toast.error("Calibration was not saved", { description: errorText(e) });
+      await writeConfig(config, false).catch(console.error);
     }
   };
-  const cancelCalibration = async () => {
-    setCal((p) => ({ ...p, active: false }));
-    const ipc = getIpc();
-    if (config && ipc) await ipc.invoke("pedals:setConfig", config);
-  };
 
-  const getMinMax = (pedal: PedalName) => {
-    if (!config) return null;
-    return pedal === "throttle"
-      ? { min: config.throtl_min, max: config.throtl_max }
-      : pedal === "brake"
-        ? { min: config.brake_min, max: config.brake_max }
-        : { min: config.clutch_min, max: config.clutch_max };
-  };
-
-  const hiddenCount = PEDALS.filter((p) => hidden[p]).length;
-
-  const toggleDebugRecord = async () => {
-    const ipc = getIpc();
-    if (!ipc) return;
-
-    if (!isRecordingDebug) {
-      const res = (await ipc.invoke("pedals:startDebugRecord")) as {
-        success: boolean;
-        error?: string;
-      };
-      if (res.success) {
-        setIsRecordingDebug(true);
-        toast.success("Recording debug data...");
-      } else {
-        toast.error(
-          "Failed to start recording: " + (res.error ?? "unknown error"),
-        );
+  const toggleRecording = async () => {
+    try {
+      if (!isRecording) {
+        await native.pedalsStartRecording();
+        setIsRecording(true);
+        return;
       }
-    } else {
-      setIsRecordingDebug(false);
-      const res = (await ipc.invoke("pedals:stopDebugRecord")) as {
-        success: boolean;
-        filePath?: string;
-        error?: string;
-      };
-      if (res.success && res.filePath) {
-        toast.success(`Debug data saved:\n${res.filePath}`);
-      } else if (res.error !== "Cancelled by user") {
-        toast.error(
-          "Failed to save debug data: " + (res.error ?? "unknown error"),
-        );
-      }
+      setIsRecording(false);
+      const path = await native.pedalsStopRecording();
+      if (path) toast.success("Debug data saved", { description: path });
+    } catch (e) {
+      toast.error("Recording failed", { description: errorText(e) });
     }
-  };
-
-  const handleShowReadme = async () => {
-    const ipc = getIpc();
-    if (!ipc) return;
-
-    if (!readmeContent) {
-      const content = (await ipc.invoke("pedals:getReadme")) as string | null;
-      if (content) setReadmeContent(content);
-    }
-    setShowReadme(true);
   };
 
   return (
     <div className="pedals_page">
       <StatusBar
         connected={isConnected}
-        plugins={plugins}
-        activeId={activePlugin}
-        setActiveId={setActivePlugin}
-        onLoad={() => {
-          void handleLoadPlugin();
-        }}
-        loading={pluginLoading}
-        hiddenCount={hiddenCount}
-        onShowAll={showAll}
-        isRecording={isRecordingDebug}
-        onToggleRecord={toggleDebugRecord}
+        plugins={status?.plugins ?? []}
+        activeId={selected}
+        setActiveId={setSelected}
+        onLoad={() => void handleLoadPlugin()}
+        loading={isLoading}
+        hiddenCount={PEDALS.filter((p) => hidden[p]).length}
+        onShowAll={() => update({ hidden: defaultSettings().hidden })}
+        isRecording={isRecording}
+        onToggleRecord={() => void toggleRecording()}
         onShowReadme={() => {
-          void handleShowReadme();
+          native
+            .pedalsReadme()
+            .then(setReadme)
+            .catch((e: unknown) => toast.error(errorText(e)));
         }}
       />
+      <p className="pedals_note">
+        Curves and Reverse only change the preview here. Games read the pedals
+        directly; calibration and dead zones are stored in the pedals if they
+        support it.
+      </p>
       <div className="pedals_grid">
         {PEDALS.map((pedal) => {
-          const { input, output } = getRatio(pedal);
+          const travel = telemetry[pedal];
+          const input = reversed[pedal] ? 1 - travel : travel;
           return (
             <PedalCard
               key={pedal}
               pedal={pedal}
               pts={curves[pedal]}
-              preset={presets[pedal]}
+              preset={presetOf(curves[pedal])}
               reversed={reversed[pedal]}
               dz={deadzones[pedal]}
-              liveRatio={output}
+              liveRatio={applyCurve(curves[pedal], input)}
               liveInput={input}
               isConnected={isConnected}
               hidden={hidden[pedal]}
               label={labels[pedal]}
-              calActive={cal.active}
+              calActive={cal.pedal !== null}
               calPedal={cal.pedal}
-              configMinMax={getMinMax(pedal)}
-              onPts={(pts) => handlePts(pedal, pts)}
-              onPreset={(pr) => handlePreset(pedal, pr)}
-              onReverse={(v) => handleReverse(pedal, v)}
-              onDzChange={(w, v) => handleDzChange(pedal, w, v)}
-              onDzCommit={() => {
-                void handleDzCommit(pedal);
+              configMinMax={config && getRange(config, pedal)}
+              onPts={(pts) => update({ curves: { ...curves, [pedal]: pts } })}
+              onPreset={(preset) => {
+                if (preset !== "custom")
+                  update({ curves: { ...curves, [pedal]: PRESETS[preset] } });
               }}
-              onCalibrate={() => {
-                void openCalibration(pedal);
-              }}
-              onRename={(s) => handleRename(pedal, s)}
-              onHide={() => toggleHide(pedal)}
+              onReverse={(v) =>
+                update({ reversed: { ...reversed, [pedal]: v } })
+              }
+              onDzChange={(side, v) =>
+                update(
+                  {
+                    deadzones: {
+                      ...deadzones,
+                      [pedal]: { ...deadzones[pedal], [side]: v },
+                    },
+                  },
+                  false,
+                )
+              }
+              onDzCommit={() => void handleDzCommit(pedal)}
+              onCalibrate={() => void openCalibration(pedal)}
+              onRename={(s) => update({ labels: { ...labels, [pedal]: s } })}
+              onHide={() =>
+                update({ hidden: { ...hidden, [pedal]: !hidden[pedal] } })
+              }
             />
           );
         })}
       </div>
       <CalibModal
         cal={cal}
-        min={cal.minRaw}
-        max={cal.maxRaw}
-        onFinish={() => {
-          void finishCalibration();
-        }}
-        onCancel={() => {
-          void cancelCalibration();
-        }}
+        full={
+          cal.pedal && status?.defaults
+            ? getRange(status.defaults, cal.pedal)
+            : { min: 0, max: 0 }
+        }
+        onFinish={() => void finishCalibration()}
+        onCancel={() => void cancelCalibration()}
       />
       <MarkdownModal
-        isOpen={showReadme}
-        onClose={() => setShowReadme(false)}
-        title="Pedal Plugin Documentation"
-        markdownContent={readmeContent || "Loading..."}
+        isOpen={readme !== null}
+        onClose={() => setReadme(null)}
+        title="Pedal Definitions"
+        markdownContent={readme ?? ""}
       />
     </div>
   );

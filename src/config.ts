@@ -1,13 +1,11 @@
-import type { DeviceSettings } from "@shubham0x13/ffbeast-wheel-webhid-api";
-
-import wheelImage from "@/assets/default_wheel.png";
 import type { AppPreferences } from "@/types";
+import type { DeviceSettings } from "@/wheel";
 
 export const AUTO_IMAGE_CROP_ALPHA_THRESHOLD = 5;
 
 export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   theme: "dark",
-  wheelImageUrl: wheelImage,
+  wheelImageUrl: "",
   wheelName: "FSR V2 Steering Wheel",
   baseName: "R12 Base",
   baseImageUrl: "", // Empty so it uses icon fallback or user can upload
@@ -26,11 +24,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   isPro: false,
   performance: {
     disableHardwareAcceleration: false,
-    reduceInputPolling: false,
     safeMode: false,
-    disableDebugLogging: false,
-    forceAsyncFileOps: false,
-    enableDeviceReconnect: false,
   },
 };
 

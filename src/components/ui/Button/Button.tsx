@@ -1,32 +1,35 @@
-import "./style.scss";
-
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary";
+  /** `primary` for the one action a view is for, `ghost` for bare icons. */
+  variant?: "primary" | "tonal" | "secondary" | "ghost" | "danger";
+  size?: "xs" | "sm" | "md";
+  /** Icon class. Without children, set `title` to name the button. */
   icon?: string;
-  className?: string;
-  style?: React.CSSProperties;
-  children?: React.ReactNode;
-  disabled?: boolean;
 }
 
 export const Button = ({
   variant = "primary",
+  size = "md",
   icon,
-  className = "",
-  style,
+  className,
   children,
-  disabled = false,
+  type = "button",
   ...props
-}: ButtonProps) => {
-  return (
-    <button
-      className={`button_comp ${variant} ${className} ${disabled ? "disabled" : ""}`}
-      style={style}
-      disabled={disabled}
-      {...props}
-    >
-      {icon && <i className={icon} />}
-      {children}
-    </button>
-  );
-};
+}: ButtonProps) => (
+  <button
+    type={type}
+    className={[
+      "button_comp",
+      variant,
+      size !== "md" && size,
+      !children && "icon_only",
+      className,
+    ]
+      .filter(Boolean)
+      .join(" ")}
+    aria-label={children ? undefined : props.title}
+    {...props}
+  >
+    {icon && <i className={icon} />}
+    {children}
+  </button>
+);

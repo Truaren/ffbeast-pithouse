@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window: events, the app's own commands and opening links",
+  "windows": ["main"],
+  "permissions": ["core:default", "opener:default"]
+}

@@ -1,10 +1,11 @@
 import "./style.scss";
 
-import { SettingField } from "@shubham0x13/ffbeast-wheel-webhid-api";
 import { useShallow } from "zustand/react/shallow";
 
+import { Select } from "@/components/ui";
 import { useSettingUI } from "@/hooks/use-setting-ui";
 import { useDeviceSettingsStore } from "@/stores";
+import { SettingField } from "@/wheel";
 
 const PIN_MODES = [
   { value: 0, label: "None" },
@@ -22,17 +23,20 @@ const PIN_MODES = [
 
 const PIN_DESCRIPTIONS: Record<number, string> = {
   0: "Pin is not used.",
-  1: "Digital button — reads HIGH/LOW and maps to a joystick button.",
+  1: "Digital button. Pulled up internally; connect to GND to press.",
   2: "Analog axis — reads ADC voltage and maps to an axis (configure in Axes tab).",
   3: "SPI Chip Select — used in SPI extension modes (configure in Protocol tab).",
   4: "SPI Clock — provides the SPI clock signal.",
   5: "SPI MISO — receives data from the shift register chain.",
-  6: "Enable Effects — a HIGH signal on this pin enables FFB output.",
-  7: "Center Reset — a HIGH signal triggers wheel re-center.",
+  6: "Effects switch. Connecting the pin to GND disables all effects.",
+  7: "Center reset. Connect to GND for 1 second to recenter the wheel.",
   8: "Braking PWM — outputs PWM signal for regenerative braking resistor.",
-  9: "Effect LED — outputs PWM proportional to current FFB torque.",
-  10: "Reboot — a HIGH signal triggers device reboot.",
+  9: "Effect LED. Not implemented by the firmware.",
+  10: "Reboot. Connect to GND for 1 second to reboot the controller.",
 };
+
+const pinName = (index: number) =>
+  index === 8 ? "Pin Z0" : `Pin ${index + 1}`;
 
 export const Pins = () => {
   const { gpio } = useDeviceSettingsStore(
@@ -52,9 +56,10 @@ export const Pins = () => {
       <div className="pins_header_note">
         <i className="icon fi fi-sr-info" />
         <span>
-          Assign function to each GPIO pin. Configure the SPI protocol in the{" "}
-          <strong>Protocol</strong> tab, and analog axes in the{" "}
-          <strong>Axes</strong> tab.
+          Assign function to each GPIO pin. Changes take effect after{" "}
+          <strong>Save &amp; Reboot</strong>. Configure the SPI protocol in the{" "}
+          <strong>SPI Protocol</strong> page, and analog axes in the{" "}
+          <strong>Axis Setup</strong> page.
         </span>
       </div>
 
@@ -62,22 +67,16 @@ export const Pins = () => {
         {pinModes.map((mode, index) => (
           <div key={index} className="pin_card">
             <div className="pin_card_top">
-              <span className="pin_badge">Pin {index}</span>
+              <span className="pin_badge">{pinName(index)}</span>
               <span className={`pin_status_dot ${mode > 0 ? "active" : ""}`} />
             </div>
-            <select
-              className="pin_select"
+            <Select
+              className="shrink"
+              label={`Function of ${pinName(index)}`}
               value={mode}
-              onChange={(e) =>
-                void handleModeChange(index, Number(e.target.value))
-              }
-            >
-              {PIN_MODES.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              options={PIN_MODES}
+              onChange={(v) => void handleModeChange(index, Number(v))}
+            />
             <p className="pin_desc">{PIN_DESCRIPTIONS[mode] ?? ""}</p>
           </div>
         ))}

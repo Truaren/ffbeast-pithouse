@@ -1,129 +1,66 @@
-import "./styles/global.scss";
-
 import { MainLayout, Sidebar, Topbar } from "@components/layout";
-import { AutoProfileWatcher, ScrollToTop } from "@components/utils";
-import { ConnectionPage, UnsupportedBrowser } from "@pages";
-import { WheelApi } from "@shubham0x13/ffbeast-wheel-webhid-api";
-import { useEffect } from "react";
+import { ScrollToTop } from "@components/utils";
+import { ConnectionPage } from "@pages";
+import { useEffect, useState } from "react";
 import { HashRouter } from "react-router-dom";
-import { Toaster } from "sonner";
-import { toast } from "sonner";
+import { toast, Toaster } from "sonner";
 
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { UpdateModal } from "@/components/ui/UpdateModal/UpdateModal";
-import {
-  useAppPreferencesStore,
-  useProfileStore,
-  useWheelStore,
-} from "@/stores";
+import { useAutoProfiles } from "@/hooks/use-auto-profiles";
+import { errorText, native, onNative } from "@/native";
+import { useAppPreferencesStore, useWheelStore } from "@/stores";
 import { useUpdateStore } from "@/stores/updateStore";
 
 import { TitleBarProvider } from "./components/layout/TitleBarContext";
 
 const App = () => {
-  const { profiles, activeProfile, setActiveProfile } = useProfileStore();
-  const { checkForUpdate, hasCheckedOnStartup, setHasCheckedOnStartup } =
-    useUpdateStore();
-  const { preferences } = useAppPreferencesStore();
+  const safeMode = useAppPreferencesStore(
+    (s) => s.preferences.performance.safeMode,
+  );
+  const hotkey = useAppPreferencesStore(
+    (s) => s.preferences.centerWheelKey ?? null,
+  );
 
-  // Check for updates on startup
+  const isConnected = useWheelStore((s) => s.isConnected);
+  const [isSkipped, setIsSkipped] = useState(false);
+
+  useAutoProfiles();
+
+  // Check for updates once per start
   useEffect(() => {
-    if (!hasCheckedOnStartup) {
-      if (preferences.autoCheckUpdates !== false) {
-        void checkForUpdate();
-      }
-      setHasCheckedOnStartup(true);
-    }
-  }, [
-    hasCheckedOnStartup,
-    checkForUpdate,
-    setHasCheckedOnStartup,
-    preferences.autoCheckUpdates,
-  ]);
-
-  // Auto-load default profile on startup
-  useEffect(() => {
-    // Wait until profiles are loaded (from disk/storage) and no profile is active yet
-    if (profiles.length > 0 && !activeProfile) {
-      const defaultProfile = profiles.find((p) => p.isDefault) ?? profiles[0];
-      if (defaultProfile) {
-        try {
-          setActiveProfile(defaultProfile.id);
-        } catch {
-          // Ignore failed auto-load
-        }
-      }
-    }
-  }, [profiles, activeProfile, setActiveProfile]);
-
-  // Apply safe-mode class to body
-  useEffect(() => {
-    if (preferences.performance?.safeMode) {
-      document.body.classList.add("safe-mode");
-    } else {
-      document.body.classList.remove("safe-mode");
-    }
-  }, [preferences.performance?.safeMode]);
-
-  // Register center wheel shortcut
-  useEffect(() => {
-    const win = window as unknown as {
-      require?: (module: string) => {
-        ipcRenderer: {
-          invoke: (channel: string, ...args: unknown[]) => Promise<unknown>;
-        };
-      };
-    };
-    if (win.require && preferences.centerWheelKey) {
-      const { ipcRenderer } = win.require("electron");
-      void ipcRenderer.invoke(
-        "set-recenter-shortcut",
-        preferences.centerWheelKey,
-      );
-    }
-  }, [preferences.centerWheelKey]);
-
-  // Listen for recenter-wheel event from Electron
-  useEffect(() => {
-    const win = window as unknown as {
-      require?: (module: string) => {
-        ipcRenderer: {
-          on: (channel: string, listener: (...args: unknown[]) => void) => void;
-          removeAllListeners: (channel: string) => void;
-        };
-      };
-    };
-    if (win.require) {
-      const { ipcRenderer } = win.require("electron");
-      const { api } = useWheelStore.getState();
-
-      const handleRecenter = () => {
-        console.log("[Shortcut] Recenter wheel triggered");
-        if (api) {
-          api
-            .resetWheelCenter()
-            .then(() => {
-              toast.info("Wheel centered via shortcut");
-            })
-            .catch((err: Error) =>
-              console.error("Failed to center wheel:", err),
-            );
-        }
-      };
-
-      ipcRenderer.on("recenter-wheel", handleRecenter);
-      return () => {
-        ipcRenderer.removeAllListeners("recenter-wheel");
-      };
-    }
+    const { hasCheckedOnStartup, setHasCheckedOnStartup, checkForUpdate } =
+      useUpdateStore.getState();
+    if (hasCheckedOnStartup) return;
+    setHasCheckedOnStartup(true);
+    if (useAppPreferencesStore.getState().preferences.autoCheckUpdates)
+      void checkForUpdate();
   }, []);
 
-  if (!WheelApi.isSupported()) {
-    return <UnsupportedBrowser />;
-  }
+  useEffect(() => {
+    document.body.classList.toggle("safe-mode", safeMode);
+  }, [safeMode]);
+
+  // The hotkey works in games too, so the backend handles it.
+  useEffect(() => {
+    native.setRecenterHotkey(hotkey).catch((e: unknown) => {
+      toast.error(`Cannot use ${hotkey} as hotkey`, {
+        description: errorText(e),
+      });
+    });
+  }, [hotkey]);
+
+  useEffect(
+    () =>
+      onNative("wheel:recentered", (error) => {
+        if (error) toast.error("Recentering failed", { description: error });
+        else toast.info("Wheel centered via hotkey");
+      }),
+    [],
+  );
 
   return (
     <>
-      <AutoProfileWatcher />
       <UpdateModal />
       <Toaster
         position="top-center"
@@ -140,20 +77,24 @@ const App = () => {
         }}
       />
 
-      <ConnectionPage />
-
-      <HashRouter>
-        <TitleBarProvider>
-          <ScrollToTop />
-          <div className="canvas">
-            <Topbar />
-            <div className="canvas_bottom">
-              <Sidebar />
-              <MainLayout />
-            </div>
-          </div>
-        </TitleBarProvider>
-      </HashRouter>
+      {isConnected || isSkipped ? (
+        <ErrorBoundary>
+          <HashRouter>
+            <TitleBarProvider>
+              <ScrollToTop />
+              <div className="canvas">
+                <Topbar />
+                <div className="canvas_bottom">
+                  <Sidebar />
+                  <MainLayout />
+                </div>
+              </div>
+            </TitleBarProvider>
+          </HashRouter>
+        </ErrorBoundary>
+      ) : (
+        <ConnectionPage onSkip={() => setIsSkipped(true)} />
+      )}
     </>
   );
 };

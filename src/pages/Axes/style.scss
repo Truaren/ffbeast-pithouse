@@ -1,7 +1,7 @@
 // ─── Axes Page ────────────────────────────────────────────────────────────────
 
 .axes_page {
-  padding: 1.5rem;
+  padding: 1.25rem;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -12,18 +12,24 @@
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
-  background: rgba(var(--accent-rgb, 99,102,241), 0.08);
-  border: 1px solid rgba(var(--accent-rgb, 99,102,241), 0.2);
-  border-radius: 8px;
+  background: rgba(var(--text-primary-rgb), 0.05);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
   padding: 0.5rem 1rem;
   margin-bottom: 0.75rem;
-  font-size: 0.8rem;
+  font-size: var(--font-s);
   color: var(--text-secondary);
   line-height: 1.6;
   flex-shrink: 0;
 
-  i { color: var(--accent); flex-shrink: 0; margin-top: 2px; }
-  strong { color: var(--text-primary); }
+  i {
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  strong {
+    color: var(--text-primary);
+  }
 }
 
 .axes_list {
@@ -32,20 +38,22 @@
   gap: 0.6rem;
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .axis_card {
+  flex-shrink: 0;
   background: var(--card-bg);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   overflow: hidden;
   transition: box-shadow 0.2s;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
 
-  &:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+  &:hover {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  }
 }
 
 .axis_card_header {
@@ -53,15 +61,23 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 1rem;
-  background: var(--card-header-bg, rgba(0,0,0,0.03));
+  background: rgba(var(--text-primary-rgb), 0.03);
   border-bottom: 1px solid var(--border);
 
-  i { font-size: 0.9rem; color: var(--accent); }
-  h3 { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); flex: 1; }
+  i {
+    font-size: var(--font-m);
+    color: var(--accent);
+  }
+  h3 {
+    font-size: var(--font-m);
+    font-weight: 600;
+    color: var(--text-primary);
+    flex: 1;
+  }
 }
 
 .axis_live_pct {
-  font-size: 0.85rem;
+  font-size: var(--font-m);
   font-weight: 700;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -89,8 +105,12 @@
   width: 2px;
   border-radius: 1px;
 
-  &.low { background: #22c55e; }
-  &.high { background: #ef4444; }
+  &.low {
+    background: #22c55e;
+  }
+  &.high {
+    background: #ef4444;
+  }
 }
 
 .axis_settings {
@@ -111,7 +131,7 @@
 
   // Reduce label font size so text doesn't clip
   .option_title span {
-    font-size: 0.72rem;
+    font-size: var(--font-s);
   }
 }
 

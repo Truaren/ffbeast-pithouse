@@ -1,23 +1,22 @@
 import "./style.scss";
 
-import { SettingField } from "@shubham0x13/ffbeast-wheel-webhid-api";
 import { useShallow } from "zustand/react/shallow";
 
+import { Select } from "@/components/ui";
 import { useSettingUI } from "@/hooks/use-setting-ui";
 import { useDeviceSettingsStore } from "@/stores";
+import { SettingField } from "@/wheel";
 
 const BUTTON_MODES = [
   { value: 0, label: "None" },
   { value: 1, label: "Normal" },
   { value: 2, label: "Inverted" },
-  { value: 3, label: "Pulse" },
 ];
 
 const MODE_COLORS: Record<number, string> = {
   0: "",
   1: "btn_mode_normal",
   2: "btn_mode_inverted",
-  3: "btn_mode_pulse",
 };
 
 export const Buttons = () => {
@@ -42,8 +41,7 @@ export const Buttons = () => {
         <span>
           Configure the mode for each of the 32 joystick buttons.{" "}
           <strong>None</strong> = disabled, <strong>Normal</strong> = active
-          high, <strong>Inverted</strong> = active low, <strong>Pulse</strong> =
-          momentary.
+          high, <strong>Inverted</strong> = active low.
         </span>
       </div>
 
@@ -51,19 +49,21 @@ export const Buttons = () => {
         {buttonModes.map((mode, index) => (
           <div key={index} className={`btn_card ${MODE_COLORS[mode] ?? ""}`}>
             <span className="btn_number">B{index + 1}</span>
-            <select
-              className="btn_select"
+            <Select
+              className="shrink"
+              size="sm"
+              label={`Mode of button ${index + 1}`}
               value={mode}
-              onChange={(e) =>
-                void handleModeChange(index, Number(e.target.value))
+              options={
+                mode < BUTTON_MODES.length
+                  ? BUTTON_MODES
+                  : [
+                      ...BUTTON_MODES,
+                      { value: mode, label: `Unsupported (${mode})` },
+                    ]
               }
-            >
-              {BUTTON_MODES.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => void handleModeChange(index, Number(v))}
+            />
           </div>
         ))}
       </div>

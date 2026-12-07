@@ -3,15 +3,15 @@ import "./style.scss";
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { useGamepads } from "@/hooks/use-gamepads";
-import { useDeviceSettingsStore, useWheelStore } from "@/stores";
+import { findWheelPad, useGamepads } from "@/hooks/use-gamepads";
+import { useTorque } from "@/hooks/use-torque";
+import { useWheelStore } from "@/stores";
 
 // ─── Analog Inputs Section ───────────────────────────────────────────────────
 
 const AnalogInputs = () => {
-  const gamepads = useGamepads();
-  const allPads = Object.values(gamepads);
-  const pad = allPads[0];
+  const pads = useGamepads();
+  const pad = findWheelPad(pads) ?? pads[0];
 
   const axes = pad?.axes ?? [];
 
@@ -33,7 +33,10 @@ const AnalogInputs = () => {
                 <div key={i} className="mon_axis_row">
                   <span className="mon_axis_label">Axis {i}</span>
                   <div className="mon_axis_track">
-                    <div className="mon_axis_fill" style={{ width: `${pct}%` }} />
+                    <div
+                      className="mon_axis_fill"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                   <span className="mon_axis_value">{pct.toFixed(1)}%</span>
                   <span className="mon_axis_raw">({val.toFixed(4)})</span>
@@ -50,9 +53,8 @@ const AnalogInputs = () => {
 // ─── Digital Buttons Grid ─────────────────────────────────────────────────────
 
 const DigitalButtons = () => {
-  const gamepads = useGamepads();
-  const allPads = Object.values(gamepads);
-  const pad = allPads[0];
+  const pads = useGamepads();
+  const pad = findWheelPad(pads) ?? pads[0];
   const buttons = pad?.buttons ?? [];
 
   return (
@@ -61,7 +63,7 @@ const DigitalButtons = () => {
         <i className="icon fi fi-sr-menu-dots" />
         <h2>Digital Buttons</h2>
         <span className="mon_badge">
-          {buttons.filter(b => b.pressed).length} pressed
+          {buttons.filter(Boolean).length} pressed
         </span>
       </div>
       <div className="mon_card_body">
@@ -72,7 +74,7 @@ const DigitalButtons = () => {
             {buttons.map((btn, i) => (
               <div
                 key={i}
-                className={`mon_btn_indicator ${btn.pressed ? "pressed" : ""}`}
+                className={`mon_btn_indicator ${btn ? "pressed" : ""}`}
                 title={`Button ${i + 1}`}
               >
                 <span className="mon_btn_num">{i + 1}</span>
@@ -88,20 +90,11 @@ const DigitalButtons = () => {
 // ─── Torque Monitor ───────────────────────────────────────────────────────────
 
 const TorqueMonitor = () => {
-  const deviceState = useWheelStore((s) => s.deviceState);
-  const powerLimit = useDeviceSettingsStore((s) => s.settings.hardware.powerLimit);
+  const isLive = useWheelStore((s) => s.deviceState !== null);
+  const { raw: rawTorque, percent: pct, newtonMeters } = useTorque();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const historyRef = useRef<number[]>(new Array<number>(200).fill(0));
 
-  const rawTorque = deviceState?.torque ?? 0;
-  // Scaling: 10000 = 100%
-  const torquePercentRaw = (Math.abs(rawTorque) / 10000) * 100;
-  const pct = Math.min(100, torquePercentRaw);
-  
-  // Nm estimation: powerLimit % of 15Nm
-  const MOTOR_MAX_NM = 15;
-  const actualMaxNm = (powerLimit / 100) * MOTOR_MAX_NM;
-  const nmEst = ((pct / 100) * actualMaxNm).toFixed(2);
   const direction = rawTorque >= 0 ? "Right →" : "← Left";
 
   useEffect(() => {
@@ -147,30 +140,41 @@ const TorqueMonitor = () => {
       <div className="mon_card_header">
         <i className="icon fi fi-sr-sensor-alert" />
         <h2>Output Torque Monitor</h2>
-        <span className={`mon_badge ${deviceState ? "live" : ""}`}>
-          {deviceState ? "Live" : "No Device"}
+        <span className={`mon_badge ${isLive ? "live" : ""}`}>
+          {isLive ? "Live" : "No Device"}
         </span>
       </div>
       <div className="mon_card_body">
         <div className="mon_torque_readout">
-          <span className="mon_torque_val">{pct.toFixed(1)}<span className="mon_torque_unit">%</span></span>
-          <span className="mon_torque_sub">~{nmEst} Nm · {direction}</span>
+          <span className="mon_torque_val">
+            {pct.toFixed(1)}
+            <span className="mon_torque_unit">%</span>
+          </span>
+          <span className="mon_torque_sub">
+            ~{newtonMeters.toFixed(2)} Nm · {direction}
+          </span>
         </div>
         <div className="mon_torque_bar_track">
           <div
             className="mon_torque_fill"
             style={{
-              width: `${pct}%`,
-              background: rawTorque >= 0
-                ? "linear-gradient(90deg, #f97316, #ef4444)"
-                : "linear-gradient(90deg, #3b82f6, #60a5fa)",
-              marginLeft: rawTorque >= 0 ? "50%" : `calc(50% - ${pct}%)`,
-              transition: 'width 0.1s ease-out, margin-left 0.1s ease-out'
+              width: `${pct / 2}%`,
+              background:
+                rawTorque >= 0
+                  ? "linear-gradient(90deg, #f97316, #ef4444)"
+                  : "linear-gradient(90deg, #3b82f6, #60a5fa)",
+              marginLeft: rawTorque >= 0 ? "50%" : `${50 - pct / 2}%`,
+              transition: "width 0.1s ease-out, margin-left 0.1s ease-out",
             }}
           />
           <div className="mon_torque_center" />
         </div>
-        <canvas ref={canvasRef} className="mon_canvas" width={640} height={50} />
+        <canvas
+          ref={canvasRef}
+          className="mon_canvas"
+          width={640}
+          height={50}
+        />
       </div>
     </div>
   );
@@ -180,7 +184,7 @@ const TorqueMonitor = () => {
 
 export const Monitoring = () => {
   const { isConnected } = useWheelStore(
-    useShallow((s) => ({ isConnected: s.isConnected }))
+    useShallow((s) => ({ isConnected: s.isConnected })),
   );
 
   return (
@@ -188,7 +192,8 @@ export const Monitoring = () => {
       {!isConnected && (
         <div className="mon_banner">
           <i className="icon fi fi-sr-triangle-warning" />
-          Device disconnected — torque data unavailable. Gamepad input still shown.
+          Device disconnected — torque data unavailable. Gamepad input still
+          shown.
         </div>
       )}
       <div className="mon_content_grid">

@@ -25,10 +25,6 @@
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
   animation: modalScaleEnter 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
-
-  :global(.dark) & {
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-  }
 }
 
 @keyframes fadeIn {
@@ -65,7 +61,7 @@
 
   h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.125rem;
     font-weight: 700;
     color: var(--text-primary);
     display: flex;
@@ -76,7 +72,7 @@
       content: "\f299"; // fi-sr-info-circle or similar
       font-family: "uicons-solid-rounded";
       color: var(--accent);
-      font-size: 1.4rem;
+      font-size: 1.25rem;
     }
   }
 
@@ -90,7 +86,7 @@
     justify-content: center;
 
     i {
-      font-size: 0.9rem;
+      font-size: var(--font-m);
     }
   }
 }
@@ -118,7 +114,7 @@
     h3 {
       margin-top: 0;
       margin-bottom: 0.75rem;
-      font-size: 0.9rem;
+      font-size: var(--font-m);
       font-weight: 700;
       color: var(--text-primary);
       text-transform: uppercase;
@@ -131,7 +127,7 @@
       font-family: inherit;
       color: var(--text-secondary);
       line-height: 1.6;
-      font-size: 0.9rem;
+      font-size: var(--font-m);
     }
   }
 }

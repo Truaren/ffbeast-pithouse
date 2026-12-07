@@ -1,48 +1,106 @@
-@mixin button-base {
-  padding: 0.8rem 1rem;
-  border-radius: 0.6rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--text-primary);
-  background-color: var(--button);
-  border: 1px solid var(--border);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  align-self: flex-start;
-  display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
+// The only button styles in the app. Use <Button>, not new classes.
+.button_comp {
+  --tint: var(--text-primary);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  height: 2.25rem;
+  padding: 0 1rem;
+  border: 1px solid color-mix(in srgb, var(--tint) 28%, transparent);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--tint) 8%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-m);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 
-  &:hover:not(:disabled) {
-    background-color: var(--bg-primary);
-    border-color: var(--accent);
+  &:hover {
+    background: color-mix(in srgb, var(--tint) 17%, transparent);
   }
 
-  &.primary {
-    background-color: var(--accent);
-    color: #000;
-    border-color: var(--accent);
-    &:hover:not(:disabled) {
-      background-color: var(--accent);
-      filter: brightness(1.1);
+  &:active {
+    transform: scale(0.97);
+  }
+
+  // Small: inside cards and bars
+  &.sm {
+    height: 1.75rem;
+    padding: 0 0.7rem;
+    font-size: var(--font-s);
+  }
+
+  // Extra small: repeated in dense rows
+  &.xs {
+    height: 1.4rem;
+    padding: 0 0.55rem;
+    border-radius: var(--radius-s);
+    font-size: 0.75rem;
+  }
+
+  &.icon_only {
+    width: 2.25rem;
+    padding: 0;
+
+    &.sm {
+      width: 1.75rem;
+    }
+
+    &.xs {
+      width: 1.4rem;
     }
   }
 
-  &.secondary {
-    background-color: var(--bg-secondary);
-    color: var(--text-primary);
+  // The one action a view is for
+  &.primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+
+    &:hover {
+      background: color-mix(in srgb, var(--accent) 88%, var(--on-accent));
+    }
   }
 
-  &.disabled,
+  // Important, but next to other things
+  &.tonal {
+    --tint: var(--accent);
+    border-color: color-mix(in srgb, var(--tint) 60%, transparent);
+    background: color-mix(in srgb, var(--tint) 22%, transparent);
+
+    &:hover {
+      background: color-mix(in srgb, var(--tint) 34%, transparent);
+    }
+  }
+
+  // Icons in headers and lists
+  &.ghost {
+    border-color: transparent;
+    background: none;
+    color: var(--text-secondary);
+
+    &:hover {
+      background: color-mix(in srgb, var(--tint) 12%, transparent);
+      color: var(--text-primary);
+    }
+  }
+
+  &.danger {
+    --tint: #ef4444;
+
+    &:hover {
+      background: #c62828;
+      color: #ffffff;
+    }
+  }
+
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     pointer-events: none;
-    cursor: not-allowed;
   }
-}
-
-.button_comp {
-  @include button-base;
 }

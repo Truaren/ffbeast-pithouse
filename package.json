@@ -1,24 +1,24 @@
 {
   "name": "ffbeast-pit-house",
-  "version": "4.2.0",
+  "version": "5.0.0",
   "private": true,
   "description": "Pit House for FFBeast Wheel - Powerful configuration tool for racing simulators.",
   "author": "truearena",
   "type": "module",
-  "main": "main.js",
   "scripts": {
+    "app:build": "tauri build",
+    "app:dev": "tauri dev",
     "build": "tsc -b && vite build",
-    "build:win": "npm run build && electron-builder --win",
     "dev": "vite",
-    "electron": "electron .",
-    "electron:dev": "concurrently \"npm run dev\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "tauri": "tauri",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
   },
   "lint-staged": {
     "package.json": [
@@ -33,32 +33,26 @@
     ]
   },
   "dependencies": {
-    "@shubham0x13/ffbeast-wheel-webhid-api": "^0.1.1",
-    "chart.js": "^4.5.1",
-    "idb-keyval": "^6.2.2",
+    "@flaticon/flaticon-uicons": "^3.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "lucide-react": "^0.577.0",
-    "node-hid": "^3.3.0",
     "react": "^19.2.0",
-    "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.11.0",
     "remark-gfm": "^4.0.1",
-    "sass-embedded": "^1.97.1",
     "sonner": "^2.0.7",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
-    "@types/react-router-dom": "^5.3.3",
     "@vitejs/plugin-react-swc": "^4.2.2",
-    "concurrently": "^8.2.2",
-    "cross-env": "^7.0.3",
-    "electron": "^33.3.0",
-    "electron-builder": "^25.1.8",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
@@ -69,32 +63,11 @@
     "husky": "^9.1.7",
     "lint-staged": "^16.2.7",
     "prettier": "3.7.4",
+    "sass-embedded": "^1.108.2",
     "sort-package-json": "^3.6.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
-    "wait-on": "^8.0.1"
-  },
-  "build": {
-    "appId": "com.ffbeast.pithouse",
-    "productName": "FFBeast Pit House",
-    "artifactName": "${productName} ${version}.${ext}",
-    "directories": {
-      "output": "dist-electron"
-    },
-    "win": {
-      "target": "nsis",
-      "icon": "public/logo.png"
-    },
-    "files": [
-      "dist/**/*",
-      "main.js",
-      "preload.cjs",
-      "package.json"
-    ],
-    "extraFiles": [
-      "pedals/**/*"
-    ],
-    "npmRebuild": false
+    "vitest": "^5.1.2"
   }
 }

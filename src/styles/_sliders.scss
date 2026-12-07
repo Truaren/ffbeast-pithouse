@@ -1,86 +1,61 @@
-@mixin slider-base {
-  -webkit-appearance: none;
+// Styles of <RangeInput>
+.range_input {
+  --knob: 16px;
+  --track: 6px;
   appearance: none;
-  height: 16px;
-  background: transparent;
-  outline: none;
-  position: relative;
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 1.5rem; // easy to hit, the visible track is thinner
+  margin: 0;
+  background: none;
   cursor: pointer;
 
-  &::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background-color: #ffffff;
-    cursor: pointer;
-    transition:
-      transform 0.1s ease,
-      box-shadow 0.2s ease;
-    border: 2px solid var(--accent);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-    margin-top: -5px;
-
-    &:hover {
-      transform: scale(1.15);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-    }
-    &:active {
-      transform: scale(0.95);
-    }
-  }
-
-  &::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background-color: #ffffff;
-    cursor: pointer;
-    transition:
-      transform 0.1s ease,
-      box-shadow 0.2s ease;
-    border: 2px solid var(--accent);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-
-    &:hover {
-      transform: scale(1.15);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-    }
-    &:active {
-      transform: scale(0.95);
-    }
+  &.sm {
+    --knob: 14px;
+    --track: 4px;
   }
 
   &::-webkit-slider-runnable-track {
-    width: 100%;
-    height: 6px;
-    cursor: pointer;
-    border-radius: 3px;
+    height: var(--track);
+    border-radius: var(--track);
+    // Ends under the centre of the knob, not at the raw percentage
     background: linear-gradient(
       to right,
-      var(--accent) 0%,
-      var(--accent) var(--slider-fill, 0%),
-      rgba(var(--text-primary-rgb), 0.1) var(--slider-fill, 0%),
-      rgba(var(--text-primary-rgb), 0.1) 100%
+      var(--accent)
+        calc(var(--knob) / 2 + (100% - var(--knob)) * var(--fill, 0)),
+      rgba(var(--text-primary-rgb), 0.22) 0
     );
   }
 
-  &::-moz-range-track {
-    width: 100%;
-    height: 6px;
-    cursor: pointer;
-    border-radius: 3px;
-    background: linear-gradient(
-      to right,
-      var(--accent) 0%,
-      var(--accent) var(--slider-fill, 0%),
-      rgba(var(--text-primary-rgb), 0.1) var(--slider-fill, 0%),
-      rgba(var(--text-primary-rgb), 0.1) 100%
-    );
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--knob);
+    height: var(--knob);
+    margin-top: calc((var(--track) - var(--knob)) / 2);
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   }
-}
 
-.slider_comp {
-  @include slider-base;
+  &:hover::-webkit-slider-thumb,
+  &:active::-webkit-slider-thumb {
+    box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.25);
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px var(--text-primary);
+    }
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    filter: grayscale(1);
+    opacity: 0.6;
+  }
 }

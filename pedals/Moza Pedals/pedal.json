@@ -1,0 +1,7 @@
+{
+  "name": "Moza SR-P Lite (Arduino Pro Micro)",
+  "vendorId": "0x2348",
+  "productId": "0x8038",
+  "throttle": { "offset": 1, "bytes": 2, "max": 65535 },
+  "brake": { "offset": 3, "bytes": 2, "max": 65535 }
+}

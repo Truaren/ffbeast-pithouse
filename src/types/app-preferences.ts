@@ -8,6 +8,7 @@ export interface SidebarConfigItem {
 
 export interface AppPreferences {
   theme: Theme;
+  /** Data URL, or empty for the built-in image. */
   wheelImageUrl: string;
   wheelName: string;
   baseName: string;
@@ -25,14 +26,12 @@ export interface AppPreferences {
   autoCheckUpdates: boolean;
   autoProfiles: { exeName: string; profileId: string }[];
   sidebarConfig?: SidebarConfigItem[];
+  /** License state of the last connected wheel. Set from the device only. */
   isPro: boolean;
   centerWheelKey?: string | null;
-  performance?: {
+  performance: {
+    /** Read by the backend when the window is created. */
     disableHardwareAcceleration: boolean;
-    reduceInputPolling: boolean;
     safeMode: boolean;
-    disableDebugLogging: boolean;
-    forceAsyncFileOps: boolean;
-    enableDeviceReconnect: boolean;
   };
 }

@@ -10,14 +10,13 @@
   background:
     radial-gradient(
       ellipse at 50% 0%,
-      rgba(var(--accent-rgb, 230, 63, 57), 0.08) 0%,
+      rgba(var(--accent-rgb), 0.08) 0%,
       transparent 60%
     ),
     linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.86) 100%),
     var(--bg-primary);
   z-index: 10;
-  animation: fadeIn 0.5s ease-out;
-  backdrop-filter: blur(6px);
+  animation: connection_fade 0.5s ease-out;
 
   .connection_container {
     width: 100%;
@@ -38,11 +37,6 @@
     flex-direction: column;
     align-items: center;
     gap: 1rem;
-
-    .brand_icon {
-      margin-bottom: 0.5rem;
-      animation: float 3s ease-in-out infinite;
-    }
 
     .brand_title {
       font-size: 2rem;
@@ -71,7 +65,6 @@
     display: flex;
     flex-direction: column;
     gap: 2rem;
-    backdrop-filter: blur(24px);
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
 
     .status_indicator {
@@ -92,11 +85,11 @@
         border-radius: 50%;
         background: var(--accent);
         box-shadow: 0 0 10px var(--accent);
-        animation: pulse 2s ease-in-out infinite;
+        animation: connection_pulse 2s steps(8) infinite;
       }
 
       .status_text {
-        font-size: 0.8125rem;
+        font-size: var(--font-s);
         font-weight: 600;
         color: var(--accent);
         letter-spacing: 0.02em;
@@ -120,7 +113,7 @@
       }
 
       .connection_description {
-        font-size: 0.9375rem;
+        font-size: 1rem;
         font-weight: 400;
         color: rgba(255, 255, 255, 0.6);
         line-height: 1.6;
@@ -143,7 +136,7 @@
         padding: 0.85rem 1.25rem;
         background: rgba(255, 255, 255, 0.03);
         border: 1px solid rgba(255, 255, 255, 0.07);
-        border-radius: 0.75rem;
+        border-radius: var(--radius-l);
         transition: all 0.2s ease;
         cursor: default;
 
@@ -158,17 +151,17 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          background: rgba(var(--accent-rgb, 230, 63, 57), 0.15);
-          border: 1px solid rgba(var(--accent-rgb, 230, 63, 57), 0.3);
+          background: rgba(var(--accent-rgb), 0.15);
+          border: 1px solid rgba(var(--accent-rgb), 0.3);
           border-radius: 50%;
-          font-size: 0.8125rem;
+          font-size: var(--font-s);
           font-weight: 700;
           color: var(--accent);
           flex-shrink: 0;
         }
 
         span {
-          font-size: 0.875rem;
+          font-size: var(--font-m);
           font-weight: 500;
           color: rgba(255, 255, 255, 0.8);
         }
@@ -180,10 +173,10 @@
       padding: 1rem 2rem;
       background: var(--accent);
       color: #ffffff;
-      font-size: 0.9375rem;
+      font-size: 1rem;
       font-weight: 700;
       border: none;
-      border-radius: 0.75rem;
+      border-radius: var(--radius-l);
       cursor: pointer;
       transition: all 0.2s ease;
       letter-spacing: 0.01em;
@@ -213,15 +206,15 @@
     padding: 0.875rem 1.25rem;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-l);
 
     .icon {
       color: rgba(255, 255, 255, 0.5);
-      font-size: 0.8125rem;
+      font-size: var(--font-s);
     }
 
     span {
-      font-size: 0.82rem;
+      font-size: var(--font-s);
       color: rgba(255, 255, 255, 0.5);
       line-height: 1.4;
     }
@@ -250,7 +243,7 @@
   }
 }
 
-@keyframes fadeIn {
+@keyframes connection_fade {
   from {
     opacity: 0;
   }
@@ -270,7 +263,7 @@
   }
 }
 
-@keyframes pulse {
+@keyframes connection_pulse {
   0%,
   100% {
     opacity: 1;
@@ -279,15 +272,5 @@
   50% {
     opacity: 0.5;
     transform: scale(0.9);
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
   }
 }

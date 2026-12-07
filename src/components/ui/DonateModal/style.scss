@@ -36,7 +36,7 @@
       align-items: center;
       justify-content: center;
       padding: 0.5rem;
-      border-radius: 8px;
+      border-radius: var(--radius-m);
       transition: all 0.2s;
 
       &:hover {
@@ -68,7 +68,7 @@
     .donate_body {
       p {
         color: var(--text-secondary);
-        font-size: 0.95rem;
+        font-size: 1rem;
         line-height: 1.5;
         margin-bottom: 1rem;
 
@@ -81,7 +81,7 @@
         background-color: var(--bg-secondary);
         border: 1px solid var(--border);
         padding: 1rem;
-        border-radius: 12px;
+        border-radius: var(--radius-l);
         margin-top: 1.5rem;
 
         strong {
@@ -94,10 +94,10 @@
           margin: 0;
           padding-left: 1.25rem;
           color: var(--text-secondary);
-          
+
           li {
             margin-bottom: 0.5rem;
-            font-size: 0.9rem;
+            font-size: var(--font-m);
             line-height: 1.4;
 
             &:last-child {
@@ -120,8 +120,8 @@
         color: white;
         border: 1px solid #333;
         font-weight: 600;
-        font-size: 1.05rem;
-        border-radius: 12px;
+        font-size: 1rem;
+        border-radius: var(--radius-l);
         transition: all 0.2s ease;
         box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
 

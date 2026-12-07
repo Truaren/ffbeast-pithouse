@@ -1,5 +1,6 @@
 import "./style.scss";
 
+import defaultWheel from "@/assets/default_wheel.png";
 import { useAppPreferencesStore } from "@/stores";
 
 type AnimationType =
@@ -32,7 +33,7 @@ export const InfoPanel = ({
     (state) => state.preferences.wheelImageUrl,
   );
 
-  const finalImage = image ?? globalWheelImage;
+  const finalImage = image ?? (globalWheelImage || defaultWheel);
 
   return (
     <div className="info_panel">

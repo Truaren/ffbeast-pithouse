@@ -9,7 +9,7 @@ import react from "eslint-plugin-react";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "src-tauri"]),
   {
     files: ["**/*.{ts,tsx}"],
     plugins: {

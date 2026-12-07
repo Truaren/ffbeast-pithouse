@@ -1,6 +1,7 @@
 import "./style.scss";
 
 import { Button } from "@/components/ui/Button/Button";
+import { native } from "@/native";
 import { useUpdateStore } from "@/stores/updateStore";
 
 export const UpdateModal = () => {
@@ -38,7 +39,7 @@ export const UpdateModal = () => {
           </Button>
           <Button
             onClick={() => {
-              window.open(updateAvailable.url, "_blank");
+              void native.openUrl(updateAvailable.url);
               setUpdateAvailable(null);
             }}
           >

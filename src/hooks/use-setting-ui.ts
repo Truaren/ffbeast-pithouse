@@ -1,18 +1,30 @@
-import type { SettingField } from "@shubham0x13/ffbeast-wheel-webhid-api";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
-import { useSetting } from "./use-setting";
+import { errorText, native } from "@/native";
+import {
+  useDeviceSettingsStore,
+  useProfileStore,
+  useWheelStore,
+} from "@/stores";
+import type { SettingField } from "@/wheel";
 
+/** Returns a function that changes one setting in the UI and on the wheel. */
 export function useSettingUI() {
-  const setSetting = useSetting();
+  return useCallback(async (field: SettingField, value: number, index = 0) => {
+    const { settings, updateSetting, setSettings } =
+      useDeviceSettingsStore.getState();
+    updateSetting(field, value, index);
 
-  return async (field: SettingField, value: number, index?: number) => {
-    try {
-      await setSetting(field, value, index);
-    } catch {
-      toast.error("Failed to apply setting", {
-        description: "Device communication error",
-      });
+    if (useWheelStore.getState().isConnected) {
+      try {
+        await native.wheelWrite([{ field, index, value }]);
+      } catch (e) {
+        setSettings(settings);
+        toast.error("Failed to apply setting", { description: errorText(e) });
+        return;
+      }
     }
-  };
+    useProfileStore.getState().markDirty();
+  }, []);
 }

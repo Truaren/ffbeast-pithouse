@@ -67,7 +67,7 @@ export const ROUTES: Record<string, RouteConfig> = {
   },
   protocol: {
     path: "/protocol",
-    title: "Protocol Info",
+    title: "SPI Protocol",
     icon: "icon fi fi-sr-interrogation",
     component: Protocol,
     fullWidth: true,
@@ -108,5 +108,3 @@ export const ROUTES: Record<string, RouteConfig> = {
     fullWidth: true,
   },
 } as const;
-
-export type RouteKey = keyof typeof ROUTES;

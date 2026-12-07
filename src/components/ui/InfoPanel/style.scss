@@ -1,27 +1,12 @@
 .info_panel {
-  margin-top: 1rem;
-  padding: 1rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  overflow: hidden;
-  animation: slideDown 0.2s ease;
-
-  // Remove any potential scrollbars
-  &::-webkit-scrollbar {
-    display: none;
-  }
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-
   .video {
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: 0.5rem;
+    border-radius: var(--radius-m);
     overflow: hidden;
     display: grid;
     place-items: center;
-    padding: 3rem;
+    padding: 1rem;
     background-color: var(--bg-primary);
     background-image:
       radial-gradient(circle at 25% 25%, var(--border) 0.5px, transparent 1px),
@@ -29,7 +14,7 @@
     background-size: 20px 20px;
 
     img {
-      width: 50%;
+      width: 45%;
       object-fit: cover;
       transform-origin: center;
       // opacity: 0.7;
@@ -44,7 +29,7 @@
       }
 
       &.animation-pulse {
-        animation: pulse 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        animation: info_pulse 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
 
       &.animation-spring {
@@ -105,7 +90,7 @@
         }
       }
 
-      @keyframes pulse {
+      @keyframes info_pulse {
         0%,
         100% {
           transform: scale(1);
@@ -198,21 +183,19 @@
     &:not(:last-child) {
       margin-bottom: 0.75rem;
       padding-bottom: 0.75rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid var(--border);
     }
 
     .info_label {
       display: block;
       font-size: 0.75rem;
       font-weight: 600;
-      color: var(--accent);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      color: var(--text-secondary);
       margin-bottom: 0.4rem;
     }
 
     .info_text {
-      font-size: 0.875rem;
+      font-size: var(--font-m);
       color: var(--text-primary);
       line-height: 1.5;
       margin: 0;

@@ -3,13 +3,14 @@ import "./style.scss";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useShallow } from "zustand/react/shallow";
 
+import { Button } from "@/components/ui/Button/Button";
 import { DonateModal } from "@/components/ui/DonateModal/DonateModal";
 import { ProfilePanel } from "@/components/ui/ProfilePanel/ProfilePanel";
+import { errorText, native } from "@/native";
 import {
   useAppPreferencesStore,
-  useDeviceSettingsStore, // Added
+  useDeviceSettingsStore,
   useProfileStore,
   useWheelStore,
 } from "@/stores";
@@ -33,25 +34,21 @@ export const Topbar = () => {
       }
     : null;
 
-  const { api, isConnected } = useWheelStore(
-    useShallow((state) => ({ api: state.api, isConnected: state.isConnected })),
-  );
+  const isConnected = useWheelStore((s) => s.isConnected);
 
   const handleReboot = () => {
-    api
-      .rebootController()
-      .catch((e: unknown) =>
-        toast.error("Reboot failed: " + (e as Error).message),
-      );
+    native
+      .wheelCommand("reboot")
+      .catch((e: unknown) => toast.error("Reboot failed: " + errorText(e)));
   };
 
   const handleSaveAndReboot = () => {
-    api
-      .saveAndReboot()
+    native
+      .wheelCommand("saveAndReboot")
+      .then(() => toast.success("Settings saved. Rebooting..."))
       .catch((e: unknown) =>
-        toast.error("Save & Reboot failed: " + (e as Error).message),
+        toast.error("Save & Reboot failed: " + errorText(e)),
       );
-    toast.success("Settings saved. Rebooting...");
   };
 
   const handleSwitchToDfu = async () => {
@@ -62,11 +59,9 @@ export const Topbar = () => {
       "warning",
     );
     if (!ok) return;
-    api
-      .switchToDfu()
-      .catch((e: unknown) =>
-        toast.error("DFU switch failed: " + (e as Error).message),
-      );
+    native
+      .wheelCommand("dfu")
+      .catch((e: unknown) => toast.error("DFU switch failed: " + errorText(e)));
   };
 
   const handleBadgeClick = () => {
@@ -96,7 +91,7 @@ export const Topbar = () => {
           <h1>FFBeast Pit House</h1>
         </div>
         <div className="info">
-          <span className="version">v4.2.0</span>
+          <span className="version">v{__APP_VERSION__}</span>
           <button
             className={`badge ${isPro ? "pro" : "free"}`}
             onClick={handleBadgeClick}
@@ -110,42 +105,48 @@ export const Topbar = () => {
       </div>
 
       <div className="device_actions">
-        <div className="actions_grid">
-          <button
-            className={`action_btn dfu_btn ${!isConnected ? "disabled" : ""}`}
-            onClick={handleSwitchToDfu}
-            disabled={!isConnected}
-            title="Switch to DFU mode for firmware updates"
-          >
-            <i className="icon fi fi-sr-bolt" />
-            Switch to DFU
-          </button>
-          <button
-            className="action_btn donate_btn"
-            onClick={() => setShowDonate(true)}
-            title="Support the developer"
-          >
-            <i className="icon fi fi-sr-heart" />
-            Donate
-          </button>
-          <button
-            className={`action_btn reboot_btn ${!isConnected ? "disabled" : ""}`}
-            onClick={handleReboot}
-            disabled={!isConnected}
-            title="Reboot the controller without saving"
-          >
-            <i className="icon fi fi-sr-rotate-right" />
-            Reboot
-          </button>
-          <button
-            className={`action_btn save_reboot_btn ${!isConnected ? "disabled" : ""}`}
+        <div className="action_pair">
+          <Button
+            variant="tonal"
+            size="sm"
             onClick={handleSaveAndReboot}
             disabled={!isConnected}
-            title="Save current settings to flash memory and reboot"
+            title="Store the current settings in the wheel and reboot it"
           >
             <i className="icon fi fi-sr-floppy-disks" />
             Save &amp; Reboot
-          </button>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleReboot}
+            disabled={!isConnected}
+            title="Reboot the wheel without saving"
+          >
+            <i className="icon fi fi-sr-rotate-right" />
+            Reboot
+          </Button>
+        </div>
+        <div className="action_pair">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleSwitchToDfu()}
+            disabled={!isConnected}
+            title="Prepare the wheel for a firmware update"
+          >
+            <i className="icon fi fi-sr-bolt dfu_icon" />
+            Switch to DFU…
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowDonate(true)}
+            title="Support the developer"
+          >
+            <i className="icon fi fi-sr-heart donate_icon" />
+            Donate
+          </Button>
         </div>
       </div>
 
@@ -153,7 +154,7 @@ export const Topbar = () => {
         <button
           className={`profile_toggle_btn ${showProfiles ? "open" : ""} ${isDirty ? "dirty" : ""}`}
           onClick={() => setShowProfiles((v) => !v)}
-          title="Manage Profiles"
+          title={activeProfile?.name ?? "Manage Profiles"}
         >
           <i className="icon fi fi-sr-user" />
           <span className="profile_name">
@@ -178,15 +179,14 @@ export const Topbar = () => {
         </button>
 
         {activeProfile && (
-          <button
-            className={`profile_save_btn ${isDirty ? "dirty" : ""}`}
+          <Button
+            variant={isDirty ? "tonal" : "secondary"}
             onClick={handleSaveToProfile}
             title={
               isDirty ? "Save changes to profile" : "Profile is up to date"
             }
-          >
-            <i className="fi fi-sr-disk" />
-          </button>
+            icon="fi fi-sr-disk"
+          />
         )}
 
         {showProfiles && (

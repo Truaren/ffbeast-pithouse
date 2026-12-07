@@ -1,53 +1,60 @@
 import "./style.scss";
 
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
 
-import { ROUTES } from "@/routes";
+import { type RouteConfig, ROUTES } from "@/routes";
 import { useAppPreferencesStore } from "@/stores";
 
 export const Sidebar = () => {
-  const { preferences } = useAppPreferencesStore();
-  const config = preferences.sidebarConfig ?? [];
+  const config = useAppPreferencesStore((s) => s.preferences.sidebarConfig);
+  const [tooltip, setTooltip] = useState<{ title: string; top: number } | null>(
+    null,
+  );
+
+  const item = (id: string) => config?.find((c) => c.id === id);
+  const routes = Object.entries(ROUTES)
+    .filter(([id, r]) => r !== ROUTES.settings && (item(id)?.visible ?? true))
+    .sort(([a], [b]) =>
+      config?.length ? (item(a)?.order ?? 999) - (item(b)?.order ?? 999) : 0,
+    )
+    .map(([, route]) => route);
+
+  const link = (route: RouteConfig, className: string) => {
+    const show = (e: React.SyntheticEvent<HTMLElement>) => {
+      const { top, height } = e.currentTarget.getBoundingClientRect();
+      setTooltip({ title: route.title, top: top + height / 2 });
+    };
+    const hide = () => setTooltip(null);
+    return (
+      <NavLink
+        key={route.path}
+        to={route.path}
+        aria-label={route.title}
+        className={({ isActive }) => `${className} ${isActive ? "active" : ""}`}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && show(e)}
+        onBlur={hide}
+      >
+        <i className={route.icon} />
+      </NavLink>
+    );
+  };
+
   return (
-    <div className="sidebar">
+    <nav className="sidebar" aria-label="Pages">
       <div className="bottom">
         <div className="buttons">
-          {/* Filter and sort routes based on sidebarConfig */}
-          {Object.entries(ROUTES)
-            .filter(([key, route]) => {
-              if (route === ROUTES.settings) return false;
-              if (config.length === 0) return true; // Default show all if no config
-              const cfgItem = config.find(c => c.id === key);
-              return cfgItem ? cfgItem.visible : true;
-            })
-            .sort(([keyA], [keyB]) => {
-              if (config.length === 0) return 0;
-              const aOrder = config.find(c => c.id === keyA)?.order ?? 999;
-              const bOrder = config.find(c => c.id === keyB)?.order ?? 999;
-              return aOrder - bOrder;
-            })
-            .map(([, route]) => (
-              <NavLink
-                key={route.path}
-                to={route.path}
-                className={({ isActive }) =>
-                  `navlink sidebar_button ${isActive ? "active" : ""}`
-                }
-              >
-                <i className={route.icon} />
-              </NavLink>
-            ))}
-
-          <NavLink
-            to={ROUTES.settings.path}
-            className={({ isActive }) =>
-              `settings_button ${isActive ? "active" : ""}`
-            }
-          >
-            <i className={ROUTES.settings.icon} />
-          </NavLink>
+          {routes.map((r) => link(r, "navlink sidebar_button"))}
+          {link(ROUTES.settings, "settings_button")}
         </div>
       </div>
-    </div>
+      {tooltip && (
+        <span className="nav_tooltip" style={{ top: tooltip.top }}>
+          {tooltip.title}
+        </span>
+      )}
+    </nav>
   );
 };

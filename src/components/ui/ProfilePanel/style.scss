@@ -10,7 +10,7 @@
   width: 1148px;
   background: var(--bg-secondary);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   box-shadow: 0 40px 100px rgba(0, 0, 0, 0.9);
   display: flex;
   overflow: hidden;
@@ -54,26 +54,11 @@
     background: var(--bg-primary);
 
     .sidebar_title {
-      font-size: 0.65rem;
+      font-size: 0.75rem;
       font-weight: 800;
       color: var(--text-secondary);
       text-transform: uppercase;
       letter-spacing: 0.1em;
-    }
-
-    .add_profile_btn {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-size: 0.75rem;
-      border-radius: 4px;
-      padding: 0.2rem 0.5rem;
-      transition: all 0.15s;
-      &:hover {
-        color: var(--accent);
-        border-color: var(--accent);
-      }
     }
   }
 
@@ -96,7 +81,7 @@
     gap: 0.5rem;
 
     &:hover {
-      background: rgba(var(--text-primary-rgb, 255, 255, 255), 0.02);
+      background: rgba(var(--text-primary-rgb), 0.02);
       .item_actions {
         opacity: 1;
         pointer-events: all;
@@ -127,34 +112,41 @@
       min-width: 0;
 
       .item_name {
-        font-size: 0.85rem;
+        font-size: var(--font-m);
         font-weight: 700;
         color: var(--text-primary);
-        white-space: nowrap;
+        // Similar names often differ only at the end
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 4;
         overflow: hidden;
-        text-overflow: ellipsis;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-
-        .default_star {
-          font-size: 0.6rem;
-          color: #f5a623;
-        }
+        overflow-wrap: anywhere;
+        line-height: 1.3;
       }
 
       .item_stats {
         display: flex;
-        gap: 0.75rem;
+        align-items: center;
+        gap: 0.6rem;
+
+        .badge {
+          margin: 0;
+        }
+
+        .default_star {
+          font-size: 0.75rem;
+          color: #f5a623;
+        }
+
         .stat {
           display: flex;
           align-items: center;
           gap: 0.35rem;
-          font-size: 0.7rem;
+          font-size: 0.75rem;
           color: var(--text-secondary);
           i {
             color: var(--accent);
-            font-size: 0.7rem;
+            font-size: 0.75rem;
           }
           b {
             color: var(--text-primary);
@@ -168,10 +160,10 @@
         width: 100%;
         background: var(--bg-secondary);
         border: 1px solid var(--accent);
-        border-radius: 4px;
+        border-radius: var(--radius-s);
         padding: 0.25rem 0.5rem;
         color: var(--text-primary);
-        font-size: 0.85rem;
+        font-size: var(--font-m);
         font-weight: 700;
         outline: none;
       }
@@ -186,35 +178,6 @@
       pointer-events: none;
       transition: opacity 0.15s;
       flex-shrink: 0;
-
-      .item_act_btn {
-        background: transparent;
-        border: none;
-        padding: 0.25rem;
-        cursor: pointer;
-        color: var(--text-secondary);
-        font-size: 0.75rem;
-        border-radius: 4px;
-        display: flex;
-        align-items: center;
-        transition:
-          color 0.15s,
-          background 0.15s;
-
-        &:hover {
-          color: var(--text-primary);
-          background: rgba(var(--text-primary-rgb, 255, 255, 255), 0.06);
-        }
-
-        &.active_default {
-          color: #f5a623;
-        }
-
-        &.danger:hover {
-          color: #ff4444;
-          background: rgba(255, 68, 68, 0.1);
-        }
-      }
     }
 
     // Delete confirmation row
@@ -236,10 +199,10 @@
 
         button {
           flex: 1;
-          font-size: 0.7rem;
+          font-size: 0.75rem;
           font-weight: 700;
           padding: 0.25rem 0.5rem;
-          border-radius: 4px;
+          border-radius: var(--radius-s);
           cursor: pointer;
           border: 1px solid transparent;
           display: flex;
@@ -247,25 +210,6 @@
           justify-content: center;
           gap: 0.3rem;
           transition: all 0.15s;
-        }
-
-        .confirm_yes_btn {
-          background: rgba(255, 68, 68, 0.15);
-          border-color: #ff4444;
-          color: #ff4444;
-          &:hover {
-            background: #ff4444;
-            color: #fff;
-          }
-        }
-
-        .confirm_no_btn {
-          background: var(--bg-secondary);
-          border-color: var(--border);
-          color: var(--text-secondary);
-          &:hover {
-            color: var(--text-primary);
-          }
         }
       }
     }
@@ -275,7 +219,7 @@
     margin: 0.75rem 1.25rem;
     padding: 0.6rem;
     border: 1px dashed var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     color: var(--text-secondary);
     font-size: 0.75rem;
     text-align: center;
@@ -312,14 +256,14 @@
       flex: 1;
       background: var(--bg-secondary);
       border: 1px solid var(--border);
-      border-radius: 4px;
+      border-radius: var(--radius-s);
       padding: 0.5rem 0.85rem;
       display: flex;
       align-items: center;
       gap: 0.6rem;
 
       i {
-        font-size: 0.85rem;
+        font-size: var(--font-m);
         color: var(--text-secondary);
         flex-shrink: 0;
       }
@@ -328,7 +272,7 @@
         background: transparent;
         border: none;
         color: var(--text-primary);
-        font-size: 0.8rem;
+        font-size: var(--font-s);
         width: 100%;
         outline: none;
         &::placeholder {
@@ -351,23 +295,7 @@
         align-items: center;
         gap: 0.4rem;
         i {
-          font-size: 0.7rem;
-        }
-      }
-
-      .hub_close_btn {
-        background: transparent;
-        border: none;
-        color: var(--text-secondary);
-        font-size: 1rem;
-        padding: 0.4rem;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        border-radius: 4px;
-        transition: color 0.15s;
-        &:hover {
-          color: var(--text-primary);
+          font-size: 0.75rem;
         }
       }
     }
@@ -379,7 +307,7 @@
     overflow-y: auto;
 
     .grid_title {
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       font-weight: 800;
       color: var(--text-secondary);
       text-transform: uppercase;
@@ -398,7 +326,7 @@
   .preset_tile {
     background: var(--bg-primary);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-s);
     padding: 0.75rem 1rem;
     display: flex;
     flex-direction: column;
@@ -430,7 +358,7 @@
         border: 1px solid var(--border);
         padding: 0.2rem 0.4rem;
         border-radius: 3px;
-        font-size: 0.65rem;
+        font-size: 0.75rem;
         font-weight: 800;
         text-transform: uppercase;
       }
@@ -443,26 +371,15 @@
       gap: 0.15rem;
 
       .tile_name {
-        font-size: 1.05rem;
+        font-size: 1rem;
         font-weight: 700;
         color: var(--text-primary);
         line-height: 1.2;
       }
 
       .tile_author {
-        font-size: 0.8rem;
+        font-size: var(--font-s);
         color: var(--text-secondary);
-      }
-
-      .tile_description {
-        font-size: 0.75rem;
-        color: var(--text-secondary);
-        opacity: 0.8;
-        font-style: italic;
-        margin-top: 0.2rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
     }
 
@@ -478,8 +395,8 @@
         background: var(--bg-primary);
         border: 1px solid var(--border);
         padding: 0.2rem 0.6rem;
-        border-radius: 4px;
-        font-size: 0.68rem;
+        border-radius: var(--radius-s);
+        font-size: 0.75rem;
         font-weight: 600;
         display: flex;
         align-items: center;
@@ -503,7 +420,7 @@
       align-items: center;
 
       .tile_stats {
-        font-size: 0.65rem;
+        font-size: 0.75rem;
         color: var(--text-secondary);
         display: flex;
         gap: 0.6rem;
@@ -518,8 +435,8 @@
         border: 1px solid var(--accent);
         color: var(--accent);
         padding: 0.35rem 0.85rem;
-        border-radius: 4px;
-        font-size: 0.7rem;
+        border-radius: var(--radius-s);
+        font-size: 0.75rem;
         font-weight: 700;
         cursor: pointer;
         opacity: 0;
@@ -537,74 +454,34 @@
 /* ==============================
    Publish & Detail Modals
    ============================== */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.7);
+.sidebar_file_btns {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 10000;
+  gap: 0.5rem;
+
+  .sidebar_new_btn {
+    flex: 1;
+  }
 }
 
-.modal-content {
-  background-color: var(--bg-primary);
-  padding: 2rem;
-  border-radius: 8px;
-  width: 400px;
-  max-width: 90%;
-  border: 1px solid var(--border);
+.hub_empty {
+  color: var(--text-secondary);
+  font-size: var(--font-m);
+}
 
-  h2 {
-    margin-top: 0;
-    margin-bottom: 1.5rem;
-    font-size: 1.2rem;
-    color: var(--text-primary);
-  }
+.tile_tags {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
 
-  .form-group {
-    margin-bottom: 1rem;
-    display: flex;
-    flex-direction: column;
+.tile_stats {
+  display: flex;
+  gap: 10px;
+  padding: 4px 8px;
+  font-weight: 700;
+  color: var(--text-secondary);
 
-    label {
-      margin-bottom: 0.5rem;
-      color: var(--text-secondary);
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-
-    input,
-    select,
-    textarea {
-      padding: 0.5rem 0.7rem;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background-color: var(--bg-secondary);
-      color: var(--text-primary);
-      font-size: 0.85rem;
-      font-family: inherit;
-      outline: none;
-      transition: border-color 0.2s;
-
-      &:focus {
-        border-color: var(--accent);
-      }
-    }
-
-    textarea {
-      resize: vertical;
-      min-height: 80px;
-    }
-  }
-
-  .modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 1rem;
-    margin-top: 1.5rem;
+  .liked {
+    color: #ff4757;
   }
 }

@@ -47,6 +47,15 @@ $accent-sage-rgb: 77, 124, 111;
    ========================================================= */
 
 :root {
+  /* Small text, controls and body, titles */
+  --font-s: 0.8125rem;
+  --font-m: 0.875rem;
+  --radius-s: 6px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+
+  /* Text on the accent colour; always bold, so it needs 3:1. */
+  --on-accent: #ffffff;
   --accent: #{$accent-red};
   --accent-rgb: #{$accent-red-rgb};
 
@@ -111,6 +120,13 @@ $accent-sage-rgb: 77, 124, 111;
 [data-theme="dark-carbon"] {
   --accent: #{$accent-neutral};
   --accent-rgb: #{$accent-neutral-rgb};
+}
+
+/* Accents too light for white text */
+[data-theme="dark-green"],
+[data-theme="dark-teal"],
+[data-theme="dark-carbon"] {
+  --on-accent: #000000;
 }
 
 /* =========================================================
@@ -184,7 +200,7 @@ $accent-sage-rgb: 77, 124, 111;
 
   --text-primary: #1f2937;
   --text-primary-rgb: 31, 41, 55;
-  --text-secondary: #6b7280;
+  --text-secondary: #5f6673;
   --card-bg: #fdf6ee;
 
   --pedal-grid: rgba(77, 124, 111, 0.1);
@@ -207,7 +223,7 @@ $accent-sage-rgb: 77, 124, 111;
 
   --text-primary: #1a1a1a;
   --text-primary-rgb: 26, 26, 26;
-  --text-secondary: #777777;
+  --text-secondary: #666666;
   --card-bg: #ffffff;
 }
 
@@ -223,7 +239,7 @@ $accent-sage-rgb: 77, 124, 111;
 
   --text-primary: #262626;
   --text-primary-rgb: 38, 38, 38;
-  --text-secondary: #737373;
+  --text-secondary: #636363;
   --card-bg: #f5f5f5;
 }
 
@@ -239,6 +255,6 @@ $accent-sage-rgb: 77, 124, 111;
 
   --text-primary: #1f2937;
   --text-primary-rgb: 31, 41, 55;
-  --text-secondary: #6b7280;
+  --text-secondary: #5f6673;
   --card-bg: #f6faf8;
 }

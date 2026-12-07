@@ -18,7 +18,7 @@
   .game-card {
     display: flex;
     background-color: var(--bg-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-s);
     overflow: hidden;
     transition:
       background-color 0.2s,
@@ -65,14 +65,14 @@
   }
 
   .game-title {
-    font-size: 22px;
+    font-size: 1.25rem;
     font-weight: 600;
     margin: 0 0 5px 0;
     letter-spacing: 0.5px;
   }
 
   .game-stats {
-    font-size: 13px;
+    font-size: var(--font-s);
     color: #cfaa4c;
     display: flex;
     align-items: center;
@@ -106,54 +106,13 @@
   }
 
   .device-tag {
-    font-size: 10px;
+    font-size: 0.6875rem;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--border);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     color: var(--text-secondary);
     white-space: nowrap;
-  }
-
-  .card-feedback-btn-small {
-    background: var(--bg-accent);
-    border: 1px solid var(--border);
-    color: var(--text-primary);
-    font-size: 11px;
-    font-weight: 600;
-    padding: 6px 20px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-
-    &:hover {
-      background-color: var(--accent);
-      color: var(--bg-primary);
-      border-color: var(--accent);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(var(--accent-rgb, 200, 50, 50), 0.3);
-    }
-
-    &:active {
-      transform: translateY(0);
-    }
-  }
-
-  .status-badge {
-    padding: 6px 14px;
-    font-size: 13px;
-    font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    border-radius: 3px;
-    width: 100%;
-    text-align: center;
-    margin-bottom: 12px;
-    box-sizing: border-box;
-    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
   }
 
   .status-native {
@@ -173,22 +132,15 @@
     color: white;
   }
 
-  .features-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    width: 100%;
-  }
-
   .feature-item {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
+    font-size: 0.75rem;
     color: var(--text-secondary);
     background-color: rgba(0, 0, 0, 0.2);
     padding: 4px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     border: 1px solid rgba(255, 255, 255, 0.05);
   }
 
@@ -216,82 +168,5 @@
   }
   .state-none {
     background-color: #444;
-  }
-}
-
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.7);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.modal-content {
-  background-color: var(--bg-primary);
-  padding: 2rem;
-  border-radius: 8px;
-  width: 400px;
-  max-width: 90%;
-  border: 1px solid var(--border);
-
-  h2 {
-    margin-top: 0;
-  }
-
-  .form-group {
-    margin-bottom: 1rem;
-    display: flex;
-    flex-direction: column;
-
-    label {
-      margin-bottom: 0.5rem;
-      color: var(--text-secondary);
-    }
-
-    input,
-    select,
-    textarea {
-      padding: 0.5rem;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background-color: var(--bg-secondary);
-      color: var(--text-primary);
-    }
-  }
-
-  .checkbox-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 4px;
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-size: 14px;
-    color: var(--text-primary);
-
-    input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      margin: 0;
-      cursor: pointer;
-    }
-  }
-
-  .modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 1rem;
-    margin-top: 1.5rem;
   }
 }

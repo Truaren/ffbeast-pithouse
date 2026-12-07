@@ -1,6 +1,6 @@
 export function formatSerialKey(value: string) {
-  // Allow only alphanumeric
-  const cleaned = value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  // The key is hexadecimal
+  const cleaned = value.replace(/[^a-fA-F0-9]/g, "").toUpperCase();
 
   // Split into chunks of 8
   const parts = cleaned.match(/.{1,8}/g) ?? [];

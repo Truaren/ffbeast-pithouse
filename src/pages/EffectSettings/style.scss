@@ -1,8 +1,8 @@
 .effects_page {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-  padding: 1rem 5%;
+  gap: 1.25rem;
+  padding: 1.25rem;
   height: 100%;
   width: 100%;
   box-sizing: border-box;
@@ -10,7 +10,7 @@
   overflow: visible;
 
   .effects_card {
-    background: var(--bg-primary);
+    background: var(--card-bg);
     border-radius: 16px;
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
     display: flex;
@@ -26,12 +26,12 @@
       flex-shrink: 0;
 
       i {
-        font-size: 0.9rem;
+        font-size: var(--font-m);
         color: var(--accent);
       }
 
       h2 {
-        font-size: 0.95rem;
+        font-size: 1rem;
         font-weight: 600;
         color: var(--text-secondary);
         margin: 0;
@@ -45,16 +45,17 @@
       overflow: visible;
 
       > * {
-        padding: 3px 0;
+        border-radius: 0;
+        padding: 0.4rem 0;
         border-bottom: 1px solid var(--border);
 
         &:first-child {
-          padding-top: 2px;
+          padding-top: 0.4rem;
         }
 
         &:last-child {
           border-bottom: none;
-          padding-bottom: 2px;
+          padding-bottom: 0.4rem;
         }
       }
     }

@@ -1,0 +1,19 @@
+{
+  "name": "FEEL-VR Pedals Lite",
+  "vendorId": "0x0483",
+  "productId": "0xa2ea",
+  "throttle": { "offset": 1, "bytes": 2, "max": 16384, "inverted": true },
+  "brake": { "offset": 3, "bytes": 3, "max": 16777216 },
+  "clutch": { "offset": 7, "bytes": 2, "max": 16384 },
+  "deviceConfig": {
+    "reportId": 3,
+    "size": 17,
+    "throtlMin": { "offset": 1, "type": "i16" },
+    "throtlMax": { "offset": 3, "type": "i16" },
+    "brakeMin": { "offset": 5, "type": "i32" },
+    "brakeMax": { "offset": 9, "type": "i32" },
+    "clutchMin": { "offset": 13, "type": "i16" },
+    "clutchMax": { "offset": 15, "type": "i16" },
+    "save": [2, 3, 0, 0, 0]
+  }
+}

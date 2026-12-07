@@ -18,15 +18,17 @@
     background-color: var(--bg-secondary);
     padding: 0.5rem;
     border-radius: 1rem;
-    height: fit-content;
+    max-height: 100%;
+    min-height: 0;
 
     .buttons {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      gap: 0.8rem;
+      gap: clamp(0.1rem, 100vh - 45rem, 0.5rem);
       width: 100%;
+      min-height: 0;
 
       .navlink {
         cursor: pointer;
@@ -34,8 +36,10 @@
         border: none;
         outline: none;
         width: 3rem;
-        aspect-ratio: 1 / 1;
-        border-radius: 0.8rem;
+        height: 3rem;
+        flex-shrink: 1;
+        min-height: 1.75rem;
+        border-radius: var(--radius-l);
         display: grid;
         place-items: center;
         text-decoration: none;
@@ -44,7 +48,8 @@
         &.active {
           background-color: var(--accent);
           i {
-            color: var(--bg-secondary);
+            color: var(--on-accent);
+            opacity: 1;
           }
         }
 
@@ -62,19 +67,21 @@
 
         i {
           font-size: 1rem;
-          color: var(--accent);
+          color: var(--text-primary);
           transition: 0.2s ease-in-out;
-          opacity: 0.8;
+          opacity: 0.75;
         }
       }
     }
 
     .settings_button {
       width: 3rem;
-      aspect-ratio: 1 / 1;
+      height: 3rem;
+      flex-shrink: 1;
+      min-height: 1.75rem;
       display: grid;
       place-items: center;
-      border-radius: 0.8rem;
+      border-radius: var(--radius-l);
       text-decoration: none;
       border: none;
       outline: none;
@@ -84,7 +91,8 @@
       &.active {
         background-color: var(--accent);
         i {
-          color: var(--bg-secondary);
+          color: var(--on-accent);
+          opacity: 1;
         }
       }
 
@@ -102,10 +110,26 @@
 
       i {
         font-size: 1rem;
-        color: var(--accent);
+        color: var(--text-primary);
         transition: 0.2s ease-in-out;
-        opacity: 0.8;
+        opacity: 0.75;
       }
     }
   }
+}
+
+// Fixed, so the scrolling area around the sidebar does not cut it off
+.nav_tooltip {
+  position: fixed;
+  left: 5rem;
+  z-index: 600;
+  transform: translateY(-50%);
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-m);
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: var(--font-s);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }

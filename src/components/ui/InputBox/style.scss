@@ -26,11 +26,11 @@
   input {
     width: 100%;
     padding: 0.8rem 0.8rem;
-    border-radius: 0.6rem;
+    border-radius: var(--radius-m);
     border: 1px solid var(--border);
     background-color: var(--bg-secondary);
     color: var(--text-primary);
-    font-size: 0.85rem;
+    font-size: var(--font-m);
     outline: none;
 
     &::placeholder {

@@ -1,163 +1,132 @@
-import type {
-  DeviceSettings,
-  WheelApi,
-} from "@shubham0x13/ffbeast-wheel-webhid-api";
+import { toast } from "sonner";
 
-import { DEVICE_SETTINGS_MAP } from "@/utils/device-settings-map";
+import { errorText, native, onNative } from "@/native";
+import { formatDeviceId } from "@/utils";
+import {
+  applyWrites,
+  matchesProfile,
+  profileWrites,
+  type WheelSnapshot,
+} from "@/wheel";
 
 import { useAppPreferencesStore } from "./use-app-preferences-store";
 import { useDeviceSettingsStore } from "./use-device-settings-store";
 import { useProfileStore } from "./use-profile-store";
 import { useWheelStore } from "./use-wheel-store";
 
+/** Connects the backend and the stores. Returns a function that stops it. */
 export function initStoreCoordinator() {
-  console.log("Initializing Store Coordinator...");
+  let firstConnection = true;
+  let applying = false;
 
-  const unsubscribers: (() => void)[] = [];
-
-  // -------------------------------------------------------------
-  // Device Connection → Always pull from device
-  // -------------------------------------------------------------
-  unsubscribers.push(
-    useWheelStore.subscribe(
-      (state) => state.isConnected,
-      async (isConnected, prevIsConnected) => {
-        if (!isConnected || prevIsConnected) return;
-
-        console.log("Device Connected.  Loading settings...");
-
-        const { api } = useWheelStore.getState();
-        const { setSettings } = useDeviceSettingsStore.getState();
-        const { activeProfile, clearActiveProfile } =
-          useProfileStore.getState();
-
-        try {
-          // Always load from device
-          const settings = await api.readAllSettings();
-          const deviceSettings: DeviceSettings = {
-            effects: settings.effects,
-            hardware: settings.hardware,
-            adc: settings.adc,
-            gpio: settings.gpio,
-          };
-          setSettings(deviceSettings);
-
-          if (activeProfile) {
-            const isMatch =
-              JSON.stringify(activeProfile.deviceSettings) ===
-              JSON.stringify(deviceSettings);
-            if (isMatch) {
-              console.log(
-                `Device settings match '${activeProfile.name}'. Keeping profile active.`,
-              );
-            } else {
-              console.log(
-                `Device settings differ from '${activeProfile.name}'. Clearing selection.`,
-              );
-              clearActiveProfile();
-            }
-          }
-
-          console.log("Device settings loaded.");
-        } catch (error) {
-          console.error("Failed to load device settings:", error);
-        }
-      },
-    ),
-  );
-
-  // -------------------------------------------------------------
-  // Profile Selected → Apply to app & device
-  // -------------------------------------------------------------
-  unsubscribers.push(
-    useProfileStore.subscribe(
-      (state) => state.activeProfile,
-      async (activeProfile) => {
-        // Only react to actual profile selection (not clearing)
-        if (!activeProfile) return;
-        // if (!activeProfile || activeProfile.id === prevProfile?.id) return;
-
-        console.log(`Applying profile '${activeProfile.name}'...`);
-
-        const { api, isConnected } = useWheelStore.getState();
-        const { setSettings } = useDeviceSettingsStore.getState();
-        const { replacePreferences } = useAppPreferencesStore.getState();
-        const { withProfileApplication } = useProfileStore.getState();
-
-        await withProfileApplication(async () => {
-          // Merge app state: Keep global settings from current preferences,
-          // only apply profile-specific settings (like pedal bindings, inversions) from the active profile.
-          const currentPrefs = useAppPreferencesStore.getState().preferences;
-          const profilePrefs = activeProfile.appPreferences;
-
-          replacePreferences({
-            ...currentPrefs, // keep current global UI settings, auto-profiles, theme, etc
-            pedalBindings: profilePrefs.pedalBindings,
-            hiddenPedals: profilePrefs.hiddenPedals,
-            invertedPedals: profilePrefs.invertedPedals,
-          });
-
-          setSettings(activeProfile.deviceSettings);
-
-          // Push to device if connected
-          if (isConnected) {
-            try {
-              await applySettingsToDevice(api, activeProfile.deviceSettings);
-              console.log("Profile applied to device.");
-            } catch (error) {
-              console.error("Failed to apply profile to device:", error);
-            }
-          }
-        });
-      },
-    ),
-  );
-
-  // -------------------------------------------------------------
-  // Any App Preference Changed → Mark Profile Dirty
-  // (Skips the initial rehydration burst)
-  // -------------------------------------------------------------
-  let isReady = false;
-  setTimeout(() => {
-    isReady = true;
-  }, 500);
-
-  unsubscribers.push(
-    useAppPreferencesStore.subscribe(
-      (state) => state.preferences,
-      (newPrefs, oldPrefs) => {
-        if (!isReady) return; // Ignore initial rehydration
-        if (JSON.stringify(newPrefs) !== JSON.stringify(oldPrefs)) {
-          console.log(`App preferences changed. Marking profile dirty.`);
-          useProfileStore.getState().markDirty();
-        }
-      },
-    ),
-  );
-
-  return () => {
-    console.log("Cleaning up Store Coordinator...");
-    unsubscribers.forEach((unsub) => {
-      unsub();
+  /**
+   * The wheel is the source of truth: connecting shows what it runs with. The
+   * only thing written is the profile the user marked as default, once per app
+   * start.
+   */
+  const handleConnected = ({ license, settings }: WheelSnapshot) => {
+    const v = license.firmwareVersion;
+    useDeviceSettingsStore.getState().setSettings(settings);
+    useAppPreferencesStore.getState().setIsPro(license.isRegistered);
+    useWheelStore.setState({
+      isConnected: true,
+      deviceId: formatDeviceId(license.deviceId),
+      firmwareVersion: `${v.major}.${v.minor}.${v.patch}`,
     });
-  };
-}
 
-async function applySettingsToDevice(api: WheelApi, settings: DeviceSettings) {
-  for (const [fieldKey, mapping] of Object.entries(DEVICE_SETTINGS_MAP)) {
-    const field = Number(fieldKey);
-    const section = settings[mapping.scope] as unknown as Record<
-      string,
-      number | number[]
-    >;
-    const value = section[mapping.key];
+    const store = useProfileStore.getState();
+    const byDefault = store.profiles.find((p) => p.isDefault);
+    const wasFirst = firstConnection;
+    firstConnection = false;
 
-    if (Array.isArray(value)) {
-      for (let i = 0; i < value.length; i++) {
-        await api.sendSetting(field, i, value[i]);
-      }
+    const matching = [store.activeProfile, byDefault, ...store.profiles].find(
+      (p) => p && matchesProfile(settings, p.deviceSettings),
+    );
+    if (
+      wasFirst &&
+      byDefault &&
+      !store.activeProfile &&
+      matching !== byDefault
+    ) {
+      store.setActiveProfile(byDefault.id);
     } else {
-      await api.sendSetting(field, 0, value);
+      store.markActive(matching?.id ?? null);
     }
-  }
+  };
+
+  const applyActiveProfile = async () => {
+    const { activeProfile } = useProfileStore.getState();
+    if (!activeProfile) return;
+
+    const { preferences, replacePreferences } =
+      useAppPreferencesStore.getState();
+    const own = activeProfile.appPreferences;
+    applying = true;
+    replacePreferences({
+      ...preferences,
+      pedalBindings: own.pedalBindings ?? preferences.pedalBindings,
+      hiddenPedals: own.hiddenPedals ?? preferences.hiddenPedals,
+      invertedPedals: own.invertedPedals ?? preferences.invertedPedals,
+    });
+    applying = false;
+
+    const writes = profileWrites(activeProfile.deviceSettings);
+    const { settings, setSettings } = useDeviceSettingsStore.getState();
+    setSettings(applyWrites(settings, writes));
+
+    if (!useWheelStore.getState().isConnected) return;
+    try {
+      await native.wheelWrite(writes);
+    } catch (e) {
+      toast.error(`Failed to apply "${activeProfile.name}"`, {
+        description: errorText(e),
+      });
+      // Show what the wheel really runs with.
+      const snapshot = await native.wheelSnapshot().catch(() => null);
+      if (snapshot) setSettings(snapshot.settings);
+    }
+  };
+
+  const unsubscribers = [
+    onNative("wheel:connected", handleConnected),
+    onNative("wheel:disconnected", () =>
+      useWheelStore.setState({
+        isConnected: false,
+        deviceState: null,
+        deviceId: null,
+        firmwareVersion: null,
+      }),
+    ),
+    onNative("wheel:state", (deviceState) =>
+      useWheelStore.setState({ deviceState }),
+    ),
+    useProfileStore.subscribe(
+      (s) => s.applyRequests,
+      () => void applyActiveProfile(),
+    ),
+    useAppPreferencesStore.subscribe(
+      (s) => s.preferences,
+      (next, previous) => {
+        // Only these belong to a profile; a new theme does not change it.
+        const changed =
+          next.pedalBindings !== previous.pedalBindings ||
+          next.hiddenPedals !== previous.hiddenPedals ||
+          next.invertedPedals !== previous.invertedPedals;
+        if (changed && !applying) useProfileStore.getState().markDirty();
+      },
+    ),
+  ];
+
+  // The wheel may have connected before the window was ready to listen.
+  native
+    .wheelSnapshot()
+    .then((snapshot) => {
+      if (snapshot && !useWheelStore.getState().isConnected)
+        handleConnected(snapshot);
+    })
+    .catch((e: unknown) => {
+      console.error("Failed to query the wheel:", errorText(e));
+    });
+
+  return () => unsubscribers.forEach((stop) => stop());
 }

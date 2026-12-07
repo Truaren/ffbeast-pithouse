@@ -1,10 +1,9 @@
 import "./style.scss";
 
-import { SettingField } from "@shubham0x13/ffbeast-wheel-webhid-api";
-
 import { Slider, ToggleSwitch } from "@/components/ui";
 import { useSettingUI } from "@/hooks/use-setting-ui";
 import { useDeviceSettingsStore } from "@/stores";
+import { SettingField } from "@/wheel";
 
 export const EffectSettings = () => {
   const effects = useDeviceSettingsStore((state) => state.settings.effects);
@@ -20,10 +19,11 @@ export const EffectSettings = () => {
         </div>
         <div className="card_body">
           <Slider
-            label="Motion Range (%)"
+            label="Motion Range (°)"
             value={effects.motionRange}
+            min={90}
             max={2700}
-            onValueCommit={(v) => setSetting(19 as unknown as SettingField, v)}
+            onValueCommit={(v) => setSetting(SettingField.MotionRange, v)}
             infoPanelProps={{
               description:
                 "Determines how far you can physically turn the wheel. (e.g., 900° for road cars, 360° for F1).",
@@ -51,7 +51,9 @@ export const EffectSettings = () => {
             isPro
             label="Integrated Spring Strength (%)"
             value={effects.integratedSpringStrength}
-            onValueCommit={(v) => setSetting(43 as unknown as SettingField, v)}
+            onValueCommit={(v) =>
+              setSetting(SettingField.IntegratedSpringStrength, v)
+            }
             infoPanelProps={{
               description:
                 "An always-on centering force that pulls the wheel back to the middle, ignoring game physics.",
@@ -78,7 +80,9 @@ export const EffectSettings = () => {
             isPro
             label="Dynamic Dampening (%)"
             value={effects.dynamicDampeningStrength}
-            onValueCommit={(v) => setSetting(10 as unknown as SettingField, v)}
+            onValueCommit={(v) =>
+              setSetting(SettingField.DynamicDampeningStrength, v)
+            }
             infoPanelProps={{
               description:
                 "Dampens the wheel based on rotational speed to prevent oscillation and unrealistic spinning.",
@@ -93,7 +97,7 @@ export const EffectSettings = () => {
             value={effects.softStopRange}
             min={1}
             max={45}
-            onValueCommit={(v) => setSetting(20 as unknown as SettingField, v)}
+            onValueCommit={(v) => setSetting(SettingField.SoftStopRange, v)}
             infoPanelProps={{
               description:
                 "The buffer zone where force ramps up as you reach the maximum rotation limit.",

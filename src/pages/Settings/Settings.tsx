@@ -8,7 +8,11 @@ import { useShallow } from "zustand/shallow";
 
 import { Button, Divider, InputBox, ToggleSwitch } from "@/components/ui";
 import { DEFAULT_APP_PREFERENCES } from "@/config";
+import { useHotkeyCapture } from "@/hooks/use-hotkey-capture";
+import { hotkeyLabel } from "@/hotkey";
+import { type AppSettings, errorText, native } from "@/native";
 import { ROUTES } from "@/routes";
+import { serverPost } from "@/server";
 import { useAppPreferencesStore, useWheelStore } from "@/stores";
 import { useUpdateStore } from "@/stores/updateStore";
 import { THEMES } from "@/theme";
@@ -45,7 +49,6 @@ export const Settings = () => {
     setTheme,
     setAutoCheckUpdates,
     setSidebarConfig,
-    setIsPro,
     setCenterWheelKey,
     setPerformanceSetting,
   } = useAppPreferencesStore();
@@ -56,112 +59,33 @@ export const Settings = () => {
   const [activeTab, setActiveTab] = useState<TabType>(
     (locationState?.tab as TabType) ?? "preferences",
   );
-  const [minimizeToTray, setMinimizeToTray] = useState(false);
-  const [startWithSystem, setStartWithSystem] = useState(false);
+  const [appSettings, setAppSettings] = useState<AppSettings>({
+    minimizeToTray: false,
+    startWithSystem: false,
+  });
   const [confirmReset, setConfirmReset] = useState(false);
   const [serialKey, setSerialKey] = useState("");
-  const [isListeningForKey, setIsListeningForKey] = useState(false);
+  const { isCapturing, startCapture } = useHotkeyCapture();
 
-  const { api, isConnected, deviceId } = useWheelStore(
+  const { isConnected, deviceId, firmwareVersion } = useWheelStore(
     useShallow((state) => ({
-      api: state.api,
       isConnected: state.isConnected,
       deviceId: state.deviceId,
+      firmwareVersion: state.firmwareVersion,
     })),
   );
 
   useEffect(() => {
-    // Check if we are in Electron
-    const win = window as unknown as {
-      require?: (module: string) => {
-        ipcRenderer: {
-          invoke: (channel: string, ...args: unknown[]) => Promise<unknown>;
-        };
-      };
-    };
-    if (win.require) {
-      const { ipcRenderer } = win.require("electron");
-      void ipcRenderer.invoke("get-app-settings").then((settings: unknown) => {
-        const s = settings as {
-          minimizeToTray: boolean;
-          startWithSystem: boolean;
-        };
-        setMinimizeToTray(s.minimizeToTray);
-        setStartWithSystem(s.startWithSystem);
-      });
-    }
+    native.getAppSettings().then(setAppSettings).catch(console.error);
   }, []);
 
-  const handleTrayToggle = (val: boolean) => {
-    setMinimizeToTray(val);
-    const win = window as unknown as {
-      require?: (module: string) => {
-        ipcRenderer: {
-          invoke: (channel: string, ...args: unknown[]) => Promise<unknown>;
-        };
-      };
-    };
-    if (win.require) {
-      void win
-        .require("electron")
-        .ipcRenderer.invoke("set-minimize-to-tray", val);
-    }
-  };
-
-  const handleAutostartToggle = (val: boolean) => {
-    setStartWithSystem(val);
-    const win = window as unknown as {
-      require?: (module: string) => {
-        ipcRenderer: {
-          invoke: (channel: string, ...args: unknown[]) => Promise<unknown>;
-        };
-      };
-    };
-    if (win.require) {
-      void win
-        .require("electron")
-        .ipcRenderer.invoke("set-start-with-system", val);
-    }
-  };
-
-  const handleStartKeyListen = () => {
-    setIsListeningForKey(true);
-    const onKey = (e: KeyboardEvent) => {
-      e.preventDefault();
-
-      if (["Control", "Shift", "Alt", "Meta", "Escape"].includes(e.key)) {
-        if (e.key === "Escape") {
-          setIsListeningForKey(false);
-          window.removeEventListener("keydown", onKey, true);
-        }
-        return;
-      }
-
-      const parts = [];
-      if (e.ctrlKey || e.metaKey) parts.push("CommandOrControl");
-      if (e.altKey) parts.push("Alt");
-      if (e.shiftKey) parts.push("Shift");
-
-      let mainKey = e.key;
-      const keyMap: Record<string, string> = {
-        " ": "Space",
-        "+": "Plus",
-        Enter: "Return",
-        ArrowUp: "Up",
-        ArrowDown: "Down",
-        ArrowLeft: "Left",
-        ArrowRight: "Right",
-      };
-      mainKey = keyMap[mainKey] || mainKey;
-      if (mainKey.length === 1) mainKey = mainKey.toUpperCase();
-
-      parts.push(mainKey);
-      setCenterWheelKey(parts.join("+"));
-
-      setIsListeningForKey(false);
-      window.removeEventListener("keydown", onKey, true);
-    };
-    window.addEventListener("keydown", onKey, true);
+  const changeAppSettings = (patch: Partial<AppSettings>) => {
+    const next = { ...appSettings, ...patch };
+    setAppSettings(next);
+    native.setAppSettings(next).catch((e: unknown) => {
+      setAppSettings(appSettings);
+      toast.error("Failed to save the setting", { description: errorText(e) });
+    });
   };
 
   const renderThemeContent = () => (
@@ -208,9 +132,10 @@ export const Settings = () => {
             </span>
           </div>
           <ToggleSwitch
-            label=""
-            checked={minimizeToTray}
-            onToggle={handleTrayToggle}
+            label="Minimize to Tray"
+            hideLabel
+            checked={appSettings.minimizeToTray}
+            onToggle={(val) => changeAppSettings({ minimizeToTray: val })}
           />
         </div>
 
@@ -222,9 +147,10 @@ export const Settings = () => {
             </span>
           </div>
           <ToggleSwitch
-            label=""
-            checked={startWithSystem}
-            onToggle={handleAutostartToggle}
+            label="Start with System"
+            hideLabel
+            checked={appSettings.startWithSystem}
+            onToggle={(val) => changeAppSettings({ startWithSystem: val })}
           />
         </div>
       </div>
@@ -240,7 +166,8 @@ export const Settings = () => {
             </span>
           </div>
           <ToggleSwitch
-            label=""
+            label="Auto Check for Updates"
+            hideLabel
             checked={preferences.autoCheckUpdates !== false}
             onToggle={(val) => setAutoCheckUpdates(val)}
           />
@@ -270,11 +197,10 @@ export const Settings = () => {
             {preferences.centerWheelKey ? (
               <>
                 <span className="keybind-badge">
-                  {preferences.centerWheelKey}
+                  {hotkeyLabel(preferences.centerWheelKey)}
                 </span>
                 <Button
                   variant="secondary"
-                  className="keybind-clear-btn"
                   onClick={() => setCenterWheelKey(null)}
                 >
                   Clear
@@ -282,11 +208,11 @@ export const Settings = () => {
               </>
             ) : null}
             <Button
-              variant={isListeningForKey ? "primary" : "secondary"}
-              className={`keybind-listen-btn${isListeningForKey ? " listening" : ""}`}
-              onClick={handleStartKeyListen}
+              variant={isCapturing ? "primary" : "secondary"}
+              className={`keybind-listen-btn${isCapturing ? " listening" : ""}`}
+              onClick={startCapture}
             >
-              {isListeningForKey
+              {isCapturing
                 ? "Press any key\u2026"
                 : preferences.centerWheelKey
                   ? "Change"
@@ -301,8 +227,7 @@ export const Settings = () => {
           {isChecking ? "Checking..." : "Check for Updates"}
         </Button>
         <Button
-          variant={confirmReset ? "primary" : "secondary"}
-          className={confirmReset ? "reset-button-confirm" : ""}
+          variant={confirmReset ? "danger" : "secondary"}
           onClick={() => {
             if (confirmReset) {
               setTheme(DEFAULT_APP_PREFERENCES.theme);
@@ -339,7 +264,7 @@ export const Settings = () => {
     const moveItem = (index: number, direction: -1 | 1) => {
       if (index + direction < 0 || index + direction >= currentConfig.length)
         return;
-      const newConfig = [...currentConfig];
+      const newConfig = currentConfig.map((c) => ({ ...c }));
       // Swap orders
       const tempOrder = newConfig[index].order;
       newConfig[index].order = newConfig[index + direction].order;
@@ -352,7 +277,10 @@ export const Settings = () => {
 
     const toggleVisibility = (index: number) => {
       const newConfig = [...currentConfig];
-      newConfig[index].visible = !newConfig[index].visible;
+      newConfig[index] = {
+        ...newConfig[index],
+        visible: !newConfig[index].visible,
+      };
       setSidebarConfig(newConfig);
     };
 
@@ -380,7 +308,7 @@ export const Settings = () => {
                   <div title={item.visible ? "Hide" : "Show"}>
                     <Button
                       variant="secondary"
-                      className="icon-button-small"
+                      size="sm"
                       onClick={() => toggleVisibility(idx)}
                     >
                       {item.visible ? <Eye size={16} /> : <EyeOff size={16} />}
@@ -388,7 +316,7 @@ export const Settings = () => {
                   </div>
                   <Button
                     variant="secondary"
-                    className="icon-button-small"
+                    size="sm"
                     disabled={idx === 0}
                     onClick={() => moveItem(idx, -1)}
                   >
@@ -396,7 +324,7 @@ export const Settings = () => {
                   </Button>
                   <Button
                     variant="secondary"
-                    className="icon-button-small"
+                    size="sm"
                     disabled={idx === currentConfig.length - 1}
                     onClick={() => moveItem(idx, 1)}
                   >
@@ -416,9 +344,6 @@ export const Settings = () => {
     const form = e.currentTarget;
     const formData = new FormData(form);
     const rawData = Object.fromEntries(formData.entries());
-
-    const workerUrl =
-      "https://summer-snowflake-b8f7.trueaaren.workers.dev/feedback";
 
     // Format for Discord Webhook
     const discordPayload = {
@@ -444,22 +369,11 @@ export const Settings = () => {
     };
 
     try {
-      const res = await fetch(workerUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(discordPayload),
-      });
-
-      if (res.ok) {
-        toast.success("Feedback submitted successfully!");
-        form.reset();
-      } else {
-        toast.error("Failed to submit feedback. Please try again.");
-      }
-    } catch {
-      toast.error("Failed to submit feedback. Please check your connection.");
+      await serverPost("/feedback", discordPayload);
+      toast.success("Feedback submitted successfully!");
+      form.reset();
+    } catch (e) {
+      toast.error("Failed to submit feedback", { description: errorText(e) });
     }
   };
 
@@ -541,13 +455,13 @@ export const Settings = () => {
         <h3>About This Application</h3>
         <p>
           FFBeast Pit House is a desktop configurator for the FFBeast direct
-          drive wheel base. Powered by the{" "}
+          drive wheel base. Icons by{" "}
           <a
-            href="https://github.com/shubham0x13/ffbeast-wheel-webhid-api"
+            href="https://www.flaticon.com/uicons"
             target="_blank"
             rel="noopener noreferrer"
           >
-            FFBeast Wheel WebHID API
+            UIcons by Flaticon
           </a>
           .
         </p>
@@ -572,17 +486,14 @@ export const Settings = () => {
       <div className="action-buttons">
         <Button
           onClick={() =>
-            window.open(
-              "https://github.com/shubham0x13/ffbeast-wheel-webhid-api",
-              "_blank",
-            )
+            void native.openUrl("https://github.com/Truaren/ffbeast-pithouse")
           }
         >
-          WebApp – GitHub
+          GitHub
         </Button>
         <Button
           variant="secondary"
-          onClick={() => window.open("https://ffbeast.github.io/", "_blank")}
+          onClick={() => void native.openUrl("https://ffbeast.github.io/")}
         >
           Documentation
         </Button>
@@ -622,8 +533,10 @@ export const Settings = () => {
 
         <h3>Data Privacy</h3>
         <p>
-          FFBeast Pit House does not collect or transmit any personal data. All
-          settings and configurations are stored locally on your device.
+          Settings and profiles are stored on your computer. The app goes online
+          to check for updates, to load the game list and community presets
+          (with a random ID that counts likes and installs), and to send the
+          feedback, reviews and presets you submit yourself.
         </p>
       </div>
     </div>
@@ -638,13 +551,14 @@ export const Settings = () => {
       toast.error("Please connect your device before activating the license.");
       return;
     }
-    const success = await api.sendFirmwareActivation(serialKey);
-    if (success) {
-      toast.success("Device activated successfully!");
-      setIsPro(true);
+    try {
+      await native.wheelActivate(serialKey);
       setSerialKey("");
-    } else {
-      toast.error("Activation failed. Please check the key and try again.");
+      // Only the wheel knows whether the key is valid. It reboots and then
+      // reports its license state.
+      toast.info("Key sent. The wheel reboots and then shows its license.");
+    } catch (e) {
+      toast.error("Activation failed", { description: errorText(e) });
     }
   };
   const renderLicenseContent = () => (
@@ -669,6 +583,11 @@ export const Settings = () => {
       ) : null}
 
       <div className="license-activation-container">
+        <InputBox
+          label="Firmware"
+          value={firmwareVersion ?? "Device not connected"}
+          readonly
+        />
         <InputBox
           label="Device ID"
           value={deviceId ?? "Device not connected"}
@@ -696,8 +615,7 @@ export const Settings = () => {
     <div className="settings-content">
       <h2>Performance &amp; Developer</h2>
       <p className="settings-description">
-        Advanced options for adjusting application performance, hardware
-        polling, and troubleshooting.
+        Options for slow or older computers.
       </p>
 
       <Divider />
@@ -714,41 +632,14 @@ export const Settings = () => {
             </span>
           </div>
           <ToggleSwitch
-            label=""
+            label="Application Version"
+            hideLabel
             checked={
               preferences.performance?.disableHardwareAcceleration ?? false
             }
             onToggle={(val) =>
               setPerformanceSetting("disableHardwareAcceleration", val)
             }
-          />
-        </div>
-
-        <div className="setting-item">
-          <div className="setting-info">
-            <span className="setting-label">Reduce Input Polling</span>
-            <span className="setting-description">
-              Limits device telemetry refresh rate to ~60Hz to save CPU cycles.
-            </span>
-          </div>
-          <ToggleSwitch
-            label=""
-            checked={preferences.performance?.reduceInputPolling ?? false}
-            onToggle={(val) => setPerformanceSetting("reduceInputPolling", val)}
-          />
-        </div>
-
-        <div className="setting-item">
-          <div className="setting-info">
-            <span className="setting-label">Save Configs Asynchronously</span>
-            <span className="setting-description">
-              Prevents the UI from halting when writing profile data to disk.
-            </span>
-          </div>
-          <ToggleSwitch
-            label=""
-            checked={preferences.performance?.forceAsyncFileOps ?? false}
-            onToggle={(val) => setPerformanceSetting("forceAsyncFileOps", val)}
           />
         </div>
       </div>
@@ -758,48 +649,14 @@ export const Settings = () => {
 
         <div className="setting-item">
           <div className="setting-info">
-            <span className="setting-label">Continuous Device Reconnect</span>
-            <span className="setting-description">
-              Automatically tries to reconnect to disconnected devices in the
-              background.
-            </span>
-          </div>
-          <ToggleSwitch
-            label=""
-            checked={preferences.performance?.enableDeviceReconnect ?? false}
-            onToggle={(val) =>
-              setPerformanceSetting("enableDeviceReconnect", val)
-            }
-          />
-        </div>
-
-        <div className="setting-item">
-          <div className="setting-info">
-            <span className="setting-label">Disable Debug Logging</span>
-            <span className="setting-description">
-              Stops spamming console logs which may slightly improve performance
-              over time.
-            </span>
-          </div>
-          <ToggleSwitch
-            label=""
-            checked={preferences.performance?.disableDebugLogging ?? false}
-            onToggle={(val) =>
-              setPerformanceSetting("disableDebugLogging", val)
-            }
-          />
-        </div>
-
-        <div className="setting-item">
-          <div className="setting-info">
             <span className="setting-label">Safe Mode</span>
             <span className="setting-description">
-              Disables experimental WebHID polling plugins and defaults to
-              bare-minimum commands.
+              Turns off animations, shadows and blur effects.
             </span>
           </div>
           <ToggleSwitch
-            label=""
+            label="Safe Mode"
+            hideLabel
             checked={preferences.performance?.safeMode ?? false}
             onToggle={(val) => setPerformanceSetting("safeMode", val)}
           />

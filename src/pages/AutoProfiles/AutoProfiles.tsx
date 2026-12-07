@@ -3,20 +3,9 @@ import "./style.scss";
 import { FolderOpen, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { Button, Divider } from "@/components/ui";
+import { Button, Divider, Select } from "@/components/ui";
+import { native } from "@/native";
 import { useAppPreferencesStore, useProfileStore } from "@/stores";
-
-interface ElectronWindow extends Window {
-  require: (module: "electron") => {
-    ipcRenderer: {
-      invoke: (channel: string, ...args: unknown[]) => Promise<string | null>;
-    };
-  };
-}
-
-const { ipcRenderer } = (window as unknown as ElectronWindow).require(
-  "electron",
-);
 
 export const AutoProfiles = () => {
   const { preferences, addAutoProfile, removeAutoProfile } =
@@ -35,7 +24,7 @@ export const AutoProfiles = () => {
 
   const handleBrowseExe = async () => {
     try {
-      const fileName = await ipcRenderer.invoke("select-exe-file");
+      const fileName = await native.pickExecutable();
       if (fileName) {
         setNewAutoExe(fileName);
       }
@@ -77,25 +66,20 @@ export const AutoProfiles = () => {
                 <Button
                   variant="secondary"
                   onClick={() => void handleBrowseExe()}
-                  style={{ padding: "0 0.75rem" }}
                 >
                   <FolderOpen size={18} />
                 </Button>
               </div>
-              <select
-                value={newAutoProfileId}
-                onChange={(e) => setNewAutoProfileId(e.target.value)}
+              <Select
+                label="Profile"
                 className="auto-profile-select"
-              >
-                <option value="" disabled>
-                  Select a Profile
-                </option>
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                value={newAutoProfileId}
+                options={[
+                  { value: "", label: "Select a Profile" },
+                  ...profiles.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+                onChange={setNewAutoProfileId}
+              />
               <Button
                 onClick={handleAddAutoProfile}
                 disabled={
@@ -128,13 +112,14 @@ export const AutoProfiles = () => {
                           {boundProfile ? boundProfile.name : "Unknown Profile"}
                         </span>
                       </div>
-                      <button
-                        className="delete-btn"
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={() => removeAutoProfile(mapping.exeName)}
                         title="Remove Rule"
                       >
                         <Trash2 size={18} />
-                      </button>
+                      </Button>
                     </div>
                   );
                 })

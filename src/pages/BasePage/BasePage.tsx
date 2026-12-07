@@ -1,10 +1,14 @@
 import "./style.scss";
 
-import { SettingField } from "@shubham0x13/ffbeast-wheel-webhid-api";
-
-import { Slider, ToggleSwitch } from "@/components/ui";
+import { Select, Slider, ToggleSwitch } from "@/components/ui";
 import { useSettingUI } from "@/hooks/use-setting-ui";
 import { useDeviceSettingsStore } from "@/stores";
+import { SettingField } from "@/wheel";
+
+const GAINS = [80, 40, 20, 10].map((gain, value) => ({
+  value,
+  label: `${gain} V/V`,
+}));
 
 export const BasePage = () => {
   const hardware = useDeviceSettingsStore((state) => state.settings.hardware);
@@ -48,7 +52,7 @@ export const BasePage = () => {
             isPro
             label="Position Smoothing (%)"
             value={hardware.positionSmoothing}
-            onValueCommit={(v) => setSetting(19 as unknown as SettingField, v)}
+            onValueCommit={(v) => setSetting(SettingField.PositionSmoothing, v)}
             infoPanelProps={{
               description:
                 "Filters out jitter or noise from your encoder position sensor.",
@@ -62,7 +66,7 @@ export const BasePage = () => {
             value={hardware.speedBufferSize}
             min={2}
             max={32}
-            onValueCommit={(v) => setSetting(20 as unknown as SettingField, v)}
+            onValueCommit={(v) => setSetting(SettingField.SpeedBufferSize, v)}
             infoPanelProps={{
               description:
                 "The averaging window for calculating rotation speed. Crucial for smooth Dampening effects.",
@@ -119,6 +123,18 @@ export const BasePage = () => {
                 "If incorrect, the motor will stutter, make noise, or fail to spin smoothly.",
             }}
           />
+          <div className="gain_row">
+            <span>Current Sense Gain (Requires Reboot)</span>
+            <Select
+              size="sm"
+              label="Current sense gain"
+              value={hardware.amplifierGain}
+              options={GAINS}
+              onChange={(v) =>
+                void setSetting(SettingField.AmplifierGain, Number(v))
+              }
+            />
+          </div>
           <Slider
             label="P Gain"
             value={hardware.proportionalGain}
