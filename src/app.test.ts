@@ -13,6 +13,7 @@ import { findPedalPad, pedalTravel } from "@/pedal-input";
 import { withDeadzones } from "@/pedals";
 import { installPreset, switchProfile } from "@/profile-actions";
 import { matchesSearch, parsePresets } from "@/server";
+import { moveItem, sidebarItems } from "@/sidebar-items";
 import {
   initStoreCoordinator,
   useDeviceSettingsStore,
@@ -101,6 +102,25 @@ it("bound pedals report how far they are pressed", () => {
   expect(pedalTravel(pad, "Brake", own)).toBe(0);
   expect(pedalTravel(pad, "Clutch", own)).toBe(0);
   expect(pedalTravel(undefined, "Brake", own)).toBe(0);
+});
+
+it("the sidebar keeps the order of the user and adds new pages last", () => {
+  const order = (items: { id: string }[]) => items.map((i) => i.id).join("");
+  const config = [
+    { id: "c", visible: true, order: 0 },
+    { id: "gone", visible: true, order: 1 },
+    { id: "a", visible: false, order: 2 },
+  ];
+  const items = sidebarItems(["a", "b", "c", "d"], config);
+  expect(order(items)).toBe("cabd");
+  expect(items.map((i) => i.visible)).toEqual([true, false, true, true]);
+  expect(order(sidebarItems(["a", "b"]))).toBe("ab");
+
+  expect(order(moveItem(items, 0, 2))).toBe("abcd");
+  expect(order(moveItem(items, 3, 0))).toBe("dcab");
+  expect(order(moveItem(items, 1, 99))).toBe("cbda");
+  const moved = moveItem(items, 3, 0);
+  expect(order(sidebarItems(["a", "b", "c", "d"], moved))).toBe("dcab");
 });
 
 it("hotkeys need a modifier unless the key is not for typing", () => {

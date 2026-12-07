@@ -189,4 +189,41 @@ export const SHAPES = {
       <circle className="solid" cx="12" cy="12" r="1.6" />
     </>
   ),
+  appearance: (
+    <>
+      <rect x="2.8" y="4" width="18.4" height="16" rx="3" />
+      <path d="M12 4v16M12 8.5a3.5 3.5 0 0 0 0 7" />
+      <path className="accent filled" d="M12 8.5a3.5 3.5 0 0 1 0 7z" />
+    </>
+  ),
+  menu: (
+    <>
+      <rect x="2.8" y="3.5" width="18.4" height="17" rx="3" />
+      <path className="draw" pathLength={1} d="M13 9h4.5" />
+      <path className="draw" pathLength={1} d="M13 13h4.5" />
+      <path d="M9.5 3.5v17" />
+      <path className="accent mark" d="M6.1 8v.01M6.1 12v.01M6.1 16v.01" />
+    </>
+  ),
+  license: (
+    <g className="key">
+      <circle cx="8" cy="15.5" r="5.2" />
+      <path d="M11.8 11.7 20.6 3M17 6.6l3 3M14 9.6l1.9 1.9" />
+      <circle className="accent filled" cx="8" cy="15.5" r="1.2" />
+    </g>
+  ),
+  feedback: (
+    <>
+      <path d="M4 5.8A2.8 2.8 0 0 1 6.8 3h10.4A2.8 2.8 0 0 1 20 5.8v7.4a2.8 2.8 0 0 1-2.8 2.8H11l-5 4.5V16a2 2 0 0 1-2-2z" />
+      <path className="accent draw" pathLength={1} d="M8.5 8h7" />
+      <path className="accent draw" pathLength={1} d="M8.5 11.5h4" />
+    </>
+  ),
+  about: (
+    <>
+      <circle cx="12" cy="12" r="9.2" />
+      <path d="M12 11.2v5.3" />
+      <path className="accent mark" d="M12 7.6v.01" />
+    </>
+  ),
 };

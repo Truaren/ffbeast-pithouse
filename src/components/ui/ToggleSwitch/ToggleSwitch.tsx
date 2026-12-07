@@ -15,8 +15,8 @@ export const ToggleSwitch = ({
   size = "md",
   disabled = false,
   onToggle,
-}: ToggleSwitchProps) => (
-  <label className="toggle-wrapper">
+}: ToggleSwitchProps) => {
+  const toggle = (
     <button
       type="button"
       role="switch"
@@ -28,6 +28,14 @@ export const ToggleSwitch = ({
     >
       <span className="knob" />
     </button>
-    {!hideLabel && label}
-  </label>
-);
+  );
+  // Without its own label, it can be used inside the label of a row.
+  return hideLabel ? (
+    toggle
+  ) : (
+    <label className="toggle-wrapper">
+      {toggle}
+      {label}
+    </label>
+  );
+};

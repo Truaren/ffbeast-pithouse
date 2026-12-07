@@ -57,6 +57,9 @@
   .lever {
     transform-origin: 8.9px 17.5px;
   }
+  .key {
+    transform-origin: 8px 15.5px;
+  }
 
   // The pad goes down by 3.5, and the arm gets shorter by as much
   .pad {
@@ -191,6 +194,12 @@
     opacity: 1;
   }
 }
+@keyframes icon-turn-key {
+  40%,
+  60% {
+    transform: rotate(-28deg);
+  }
+}
 @keyframes icon-sweep {
   35% {
     transform: rotate(-135deg);
@@ -260,6 +269,9 @@
   }
   .bolt {
     animation: icon-flash 1.3s ease-in-out;
+  }
+  .key {
+    animation: icon-turn-key 1.3s ease-in-out;
   }
   .needle {
     animation: icon-sweep 2.2s ease-in-out;

@@ -78,6 +78,10 @@ Not measured: input latency of a real wheel and real pedals.
 - New sidebar icons that show what each page is about, in the colors of the
   theme. The wheel turns with the real one and the pedals move when they are
   pressed; the others move when pointed at or clicked.
+- The Settings page has six sections in a list instead of seven tabs, and each one
+  fits into the window. Themes are shown as small pictures of the app, and the
+  sidebar pages are reordered by dragging.
+- The device ID can be copied with a button.
 - The window can be resized and maximized. The sidebar and the top bar stay in
   place, and all sidebar icons fit at the smallest size.
 - Page names appear when pointing at an icon in the sidebar.
@@ -149,6 +153,8 @@ Not measured: input latency of a real wheel and real pedals.
 - After switching profiles quickly, the wheel could end up with a different one
   than the app showed.
 - The details of messages were hard to read.
+- The OLED Blue theme had a grey background instead of a black one.
+- The link to the author on the About page could not be read.
 - A game got the best rating when equally many reports disagreed. It now says
   "Mixed reports".
 - Broken entries from the community server could crash the profile window.
@@ -169,6 +175,7 @@ Not measured: input latency of a real wheel and real pedals.
 
 ### Removed
 
+- "Reset to Default" in the settings, which only reset the theme.
 - Performance switches, protocol modes, the Pulse button mode and the "set max"
   and "Reset" buttons, which had no effect on the wheel.
 - Electron, `node-hid` and the WebHID library.

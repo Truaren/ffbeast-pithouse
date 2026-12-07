@@ -36,7 +36,15 @@ export const ProfileButton = () => {
   const rotation = settings?.effects.motionRange;
   const power = settings?.hardware.powerLimit;
   const name = profile?.name ?? "Select profile";
-  const label = isOpen ? `Back to ${originTitle}` : `Profiles. ${name}`;
+  // The icons need no words, but the tooltip and screen readers have them.
+  const details = [
+    name,
+    rotation !== undefined && `rotation ${rotation}°`,
+    power !== undefined && rotation !== undefined && `power ${power}%`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const label = isOpen ? `Back to ${originTitle}` : `Profiles. ${details}`;
 
   return (
     // Keeps its size while the button changes, so nothing next to it moves.
@@ -49,7 +57,7 @@ export const ProfileButton = () => {
         className={`profile_button ${isOpen ? "back" : ""}`}
         style={{ width: widths?.[isOpen ? "back" : "profile"] }}
         aria-label={label}
-        title={isOpen ? undefined : name}
+        title={isOpen ? undefined : details}
         onClick={isOpen ? close : open}
       >
         <span className="face profile_face" ref={profileFace}>
@@ -58,12 +66,12 @@ export const ProfileButton = () => {
             <span className="numbers">
               <span>
                 <Icon name="rotation" />
-                <strong>{rotation}°</strong>rotation
+                <strong>{rotation}°</strong>
               </span>
               {power !== undefined && (
                 <span>
                   <Icon name="power" />
-                  <strong>{power}%</strong>power
+                  <strong>{power}%</strong>
                 </span>
               )}
             </span>

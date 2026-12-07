@@ -46,7 +46,10 @@ $accent-sage-rgb: 77, 124, 111;
    DEFAULT THEME (DARK)
    ========================================================= */
 
-:root {
+// Also without :root, so that a part of the page can show a theme
+:root,
+[data-theme^="dark"],
+[data-theme^="oled"] {
   /* Small text, controls and body, titles */
   --font-s: 0.8125rem;
   --font-m: 0.875rem;
@@ -139,8 +142,7 @@ $accent-sage-rgb: 77, 124, 111;
    OLED (TRUE BLACK)
    ========================================================= */
 
-[data-theme="oled"],
-[data-theme="oled-red"] {
+[data-theme^="oled"] {
   --accent: #{$accent-red};
   --accent-rgb: #{$accent-red-rgb};
 

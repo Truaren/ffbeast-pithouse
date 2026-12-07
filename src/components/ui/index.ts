@@ -4,7 +4,6 @@ export * from "./Divider";
 export * from "./DonateModal/DonateModal";
 export * from "./Icon";
 export * from "./InfoPanel";
-export * from "./InputBox";
 export * from "./MarkdownModal";
 export * from "./RangeInput";
 export * from "./Select";

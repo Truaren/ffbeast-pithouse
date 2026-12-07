@@ -5,6 +5,7 @@ import { NavLink } from "react-router-dom";
 
 import { Icon } from "@/components/ui";
 import { type RouteConfig, ROUTES } from "@/routes";
+import { sidebarItems } from "@/sidebar-items";
 import { useAppPreferencesStore } from "@/stores";
 
 import { PedalsIcon, WheelIcon } from "./LiveIcons";
@@ -26,13 +27,12 @@ export const Sidebar = () => {
 
   const [clicked, setClicked] = useState({ path: "", count: 0 });
 
-  const item = (id: string) => config?.find((c) => c.id === id);
-  const routes = Object.entries(ROUTES)
-    .filter(([id, r]) => r !== ROUTES.settings && (item(id)?.visible ?? true))
-    .sort(([a], [b]) =>
-      config?.length ? (item(a)?.order ?? 999) - (item(b)?.order ?? 999) : 0,
-    )
-    .map(([, route]) => route);
+  const routes = sidebarItems(
+    Object.keys(ROUTES).filter((id) => ROUTES[id] !== ROUTES.settings),
+    config,
+  )
+    .filter((item) => item.visible)
+    .map((item) => ROUTES[item.id]);
 
   const link = (route: RouteConfig, className: string) => {
     const show = (e: React.SyntheticEvent<HTMLElement>) => {
