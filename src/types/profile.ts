@@ -14,6 +14,10 @@ export interface Profile {
   id: string;
   name: string;
   isDefault?: boolean;
+  /** Empty if it is for any game, undefined in profiles of older versions. */
+  game?: string;
+  /** The community preset it was installed from. */
+  presetId?: string;
   deviceSettings: DeviceSettings;
   appPreferences: ProfilePreferences;
 }

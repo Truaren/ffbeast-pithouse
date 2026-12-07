@@ -21,6 +21,9 @@ export interface RouteConfig {
   component: ComponentType;
 }
 
+/** Opened with the profile in the top bar, so it is not in the sidebar. */
+export const PROFILES_PATH = "/profiles";
+
 export const ROUTES: Record<string, RouteConfig> = {
   dashboard: {
     path: "/",

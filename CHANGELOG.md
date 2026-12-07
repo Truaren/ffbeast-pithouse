@@ -62,6 +62,19 @@ Not measured: input latency of a real wheel and real pedals.
 - The Compatibility page shows all games with cover pictures, filters by result
   and a page for each game: instructions on one side, reports on the other. New
   reports are sent from the page of the game.
+- Profiles have their own page instead of a window above the app. The profile in
+  the top bar opens it and turns into a button that leads back to the page you
+  came from.
+- My profiles shows every profile with the cover of its game, rotation and power.
+  One click applies it. Right click or "Edit current" to rename, duplicate,
+  export, publish or delete a profile, or to change its game.
+- Switching, installing and deleting profiles can be undone, including unsaved
+  changes.
+- Community presets open on a page of their own that compares them with the
+  current settings of the wheel. "Only install" adds a preset without applying
+  it, and installed presets are marked. The list can be filtered by game and
+  sorted.
+- Presets can be installed without a connected wheel.
 - The window can be resized and maximized. The sidebar and the top bar stay in
   place, and all sidebar icons fit at the smallest size.
 - Page names appear when pointing at an icon in the sidebar.
@@ -78,6 +91,11 @@ Not measured: input latency of a real wheel and real pedals.
 - Publishing a preset no longer sends your images, auto profile rules and other
   preferences.
 - The details of a preset list only the values that installing it changes.
+- There is no limit of 10 profiles anymore.
+- Switching profiles no longer asks about unsaved changes. Undo brings them back.
+- The top bar shows the current rotation and power, not those last saved in the
+  profile, and "Save changes" appears only if there is something to save.
+- Any profile can be published, not only the active one.
 - The game list refreshes itself once a day. Before, it stayed the same until
   "Update" was pressed.
 - The interface is tidied up following Apple's Human Interface Guidelines, with
@@ -123,8 +141,11 @@ Not measured: input latency of a real wheel and real pedals.
   author had not given them, and "30mm Mag" for everyone. Their details showed
   made-up values for missing settings and always "OFF" for Invert Joystick.
 - Long profile names were cut off without a hint and could not be told apart.
-  They now wrap in the profile list, and the device buttons make room for them in
-  the top bar.
+  They now use two lines on the Profiles page, and the device buttons make room
+  for them in the top bar.
+- After switching profiles quickly, the wheel could end up with a different one
+  than the app showed.
+- The details of messages were hard to read.
 - A game got the best rating when equally many reports disagreed. It now says
   "Mixed reports".
 - Broken entries from the community server could crash the profile window.

@@ -2,6 +2,7 @@
 import { parseProfile } from "@/stores";
 import type { Profile } from "@/types";
 import { getClientId } from "@/utils/utils";
+import { FIELD_LOCATION, PRO_FIELDS } from "@/wheel";
 
 const BASE_URL = "https://summer-snowflake-b8f7.trueaaren.workers.dev";
 
@@ -81,6 +82,38 @@ export async function likePreset(id: string): Promise<number | undefined> {
   });
   const data = (await res.json()) as { stats?: { likes?: number } };
   return data.stats?.likes;
+}
+
+/** Sends only the settings, no images, pedal bindings or other preferences. */
+export async function publishPreset(
+  { name, deviceSettings }: Profile,
+  game: string,
+  isPro: boolean,
+  details: {
+    username: string;
+    psuVolts: string;
+    psuAmps: string;
+    motorSize: string;
+    windings: string;
+    description: string;
+  },
+) {
+  const settings = structuredClone(deviceSettings);
+  // Without a license, the wheel does not use these values.
+  if (!isPro)
+    for (const field of PRO_FIELDS) {
+      const { scope, key } = FIELD_LOCATION[field];
+      delete (settings[scope] as unknown as Record<string, unknown>)[key];
+    }
+  await serverPost("/publish", {
+    ...details,
+    profileData: {
+      name,
+      deviceSettings: settings,
+      // The server and older versions expect the game here.
+      appPreferences: { isPro, wheelName: game },
+    },
+  });
 }
 
 export const matchesSearch = (p: CommunityPreset, search: string) => {

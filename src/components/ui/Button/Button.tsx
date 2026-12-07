@@ -14,22 +14,26 @@ export const Button = ({
   children,
   type = "button",
   ...props
-}: ButtonProps) => (
-  <button
-    type={type}
-    className={[
-      "button_comp",
-      variant,
-      size !== "md" && size,
-      !children && "icon_only",
-      className,
-    ]
-      .filter(Boolean)
-      .join(" ")}
-    aria-label={children ? undefined : props.title}
-    {...props}
-  >
-    {icon && <i className={icon} />}
-    {children}
-  </button>
-);
+}: ButtonProps) => {
+  // Zero is a label too, for example a number of likes.
+  const hasLabel = Boolean(children) || children === 0;
+  return (
+    <button
+      type={type}
+      className={[
+        "button_comp",
+        variant,
+        size !== "md" && size,
+        !hasLabel && "icon_only",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      aria-label={hasLabel ? undefined : props.title}
+      {...props}
+    >
+      {icon && <i className={icon} />}
+      {children}
+    </button>
+  );
+};

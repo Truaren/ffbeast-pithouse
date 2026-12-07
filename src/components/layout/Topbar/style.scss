@@ -64,96 +64,6 @@
 
     margin-right: 0.5rem;
     border-radius: 1.2rem;
-
-    .profile_toggle_btn {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.45rem 0.9rem;
-      border-radius: var(--radius-l);
-      border: 1px solid var(--border);
-      background: rgba(var(--text-primary-rgb), 0.05);
-      color: var(--text-secondary);
-      font-size: var(--font-s);
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s;
-      white-space: nowrap;
-      position: relative;
-      min-width: 0;
-
-      i {
-        font-size: 0.75rem;
-      }
-
-      .chevron {
-        margin-left: 0.1rem;
-        font-size: 0.75rem;
-      }
-
-      > * {
-        flex-shrink: 0;
-      }
-
-      .profile_name {
-        flex-shrink: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-weight: 600;
-        color: inherit;
-      }
-
-      .profile_stats {
-        display: flex;
-        align-items: center;
-        gap: 0.3rem;
-        margin-left: 0.15rem;
-
-        .pstat {
-          display: flex;
-          align-items: center;
-          gap: 0.25rem;
-          font-size: var(--font-s);
-          font-weight: 700;
-          color: var(--text-secondary);
-          background: rgba(var(--text-primary-rgb), 0.06);
-          border: 1px solid var(--border);
-          border-radius: var(--radius-s);
-          padding: 0.2rem 0.5rem;
-          white-space: nowrap;
-
-          i {
-            font-size: 0.75rem;
-            color: var(--accent);
-          }
-        }
-      }
-
-      &:hover {
-        border-color: var(--accent);
-        color: var(--text-primary);
-      }
-
-      &.open {
-        border-color: var(--accent);
-        color: var(--accent);
-        background: rgba(var(--accent-rgb), 0.08);
-      }
-
-      &.dirty {
-        border-color: rgba(var(--accent-rgb), 0.5);
-      }
-
-      .dirty_dot {
-        position: absolute;
-        top: 4px;
-        right: 4px;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--accent);
-      }
-    }
   }
 
   .device_actions {
@@ -180,4 +90,123 @@
 
 .donate_icon {
   color: #f43f5e;
+}
+
+.profile_button_place {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.profile_button {
+  position: relative;
+  flex-shrink: 0;
+  height: 3.25rem;
+  overflow: hidden;
+  border: 1px solid rgba(var(--text-primary-rgb), 0.28);
+  border-radius: 10px;
+  background: rgba(var(--text-primary-rgb), 0.06);
+  color: var(--text-primary);
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(var(--text-primary-rgb), 0.13);
+  }
+
+  .face {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    width: max-content;
+    max-width: 19rem;
+    height: 100%;
+    padding: 0 1rem;
+    text-align: left;
+  }
+
+  b {
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-weight: 650;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .profile_face {
+    flex-direction: column;
+  }
+
+  .back_face {
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--on-accent);
+    opacity: 0;
+    transform: translateX(28px);
+  }
+
+  &.back {
+    border-color: transparent;
+    background: var(--accent);
+
+    &:hover {
+      background: color-mix(in srgb, var(--accent) 88%, var(--on-accent));
+    }
+
+    .profile_face {
+      opacity: 0;
+      transform: translateX(-28px);
+    }
+
+    .back_face {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition:
+      width 0.34s $ease-out,
+      background-color 0.26s;
+
+    // The old text leaves first, then the new one comes in.
+    .profile_face,
+    &.back .back_face {
+      transition:
+        transform 0.3s $ease-out 0.09s,
+        opacity 0.18s 0.09s;
+    }
+
+    &.back .profile_face,
+    .back_face {
+      transition:
+        transform 0.12s ease-in,
+        opacity 0.09s;
+    }
+  }
+}
+
+// Rotation and power, also on the cards of the Profiles page
+.numbers {
+  display: flex;
+  gap: 0.9rem;
+  font-variant-numeric: tabular-nums;
+
+  > span {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: var(--text-secondary);
+    font-size: var(--font-s);
+    white-space: nowrap;
+  }
+
+  strong {
+    color: var(--text-primary);
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
 }

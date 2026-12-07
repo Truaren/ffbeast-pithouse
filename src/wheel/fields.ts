@@ -214,23 +214,33 @@ export function matchesProfile(
 }
 
 /**
- * Settings for a preset made on someone else's rig. The power limit depends on
- * the motor and power supply, so it stays as it is here.
+ * What a preset made on someone else's rig changes here. The power limit
+ * depends on the motor and power supply, so it stays as it is.
  */
-export function adoptPreset(
-  current: DeviceSettings,
+export const presetWrites = (
   preset: StoredSettings,
   isPro: boolean,
-): DeviceSettings {
-  return applyWrites(
-    current,
-    profileWrites(preset).filter(
-      ({ field }) =>
-        (field as SettingField) !== SettingField.PowerLimit &&
-        (isPro || !PRO_FIELDS.includes(field as SettingField)),
-    ),
+): SettingWrite[] =>
+  profileWrites(preset).filter(
+    ({ field }) =>
+      (field as SettingField) !== SettingField.PowerLimit &&
+      (isPro || !PRO_FIELDS.includes(field as SettingField)),
   );
-}
+
+/**
+ * Settings for a profile made from a preset. Without a wheel (`current` is
+ * null) they contain only what the preset changes, so applying the profile
+ * later keeps everything else.
+ */
+export const adoptPreset = (
+  current: DeviceSettings | null,
+  preset: StoredSettings,
+  isPro: boolean,
+): DeviceSettings =>
+  applyWrites(
+    current ?? ({ effects: {}, hardware: {} } as DeviceSettings),
+    presetWrites(preset, isPro),
+  );
 
 /** Fields that only a registered (PRO) wheel accepts. */
 export const PRO_FIELDS: readonly SettingField[] = [

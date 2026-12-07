@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_DEVICE_SETTINGS } from "@/config";
 import { findMovedAxis } from "@/hooks/use-gamepads";
@@ -7,8 +7,17 @@ import {
   buildGames,
   instructions,
 } from "@/pages/GameCompatibility/compatibility";
+import { GameCovers } from "@/pages/Profiles/games";
+import { filterPresets } from "@/pages/Profiles/presets";
 import { withDeadzones } from "@/pedals";
+import { installPreset, switchProfile } from "@/profile-actions";
 import { matchesSearch, parsePresets } from "@/server";
+import {
+  initStoreCoordinator,
+  useDeviceSettingsStore,
+  useProfileStore,
+  useWheelStore,
+} from "@/stores";
 import { parsePreferences } from "@/stores/use-app-preferences-store";
 import {
   adoptPreset,
@@ -103,6 +112,186 @@ it("preferences of 4.2.0 are completed and lose the old image path", () => {
   expect(p.performance.safeMode).toBe(false);
 });
 
+const backend = vi.hoisted(() => ({
+  /** Motion range of every finished write. */
+  written: [] as number[],
+  delays: [] as number[],
+  undo: () => undefined as void,
+}));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: () => Promise.resolve(() => undefined),
+}));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: async (
+    command: string,
+    args?: { writes: { field: number; value: number }[] },
+  ) => {
+    if (command !== "wheel_write" || !args) return null;
+    await new Promise((r) => setTimeout(r, backend.delays.shift() ?? 0));
+    const range = args.writes.find((w) => w.field === 5);
+    if (range) backend.written.push(range.value);
+    return null;
+  },
+}));
+vi.mock("sonner", () => ({
+  toast: {
+    error: vi.fn(),
+    success: (_: string, o?: { action?: { onClick: () => void } }) => {
+      if (o?.action) backend.undo = o.action.onClick;
+    },
+  },
+}));
+
+// Applying preferences also sets the theme of the page.
+vi.stubGlobal("document", {
+  documentElement: { getAttribute: () => null, setAttribute: () => undefined },
+});
+
+describe("switching profiles", () => {
+  const store = useProfileStore.getState;
+  const live = () => useDeviceSettingsStore.getState().settings;
+  const add = (name: string, motionRange: number) =>
+    store().addProfile(
+      {
+        name,
+        deviceSettings: {
+          ...rig,
+          effects: { ...rig.effects, motionRange },
+        },
+        appPreferences: {},
+      },
+      false,
+    );
+  let a: string, b: string;
+
+  beforeEach(() => {
+    useProfileStore.setState({
+      profiles: [],
+      activeProfile: null,
+      isDirty: false,
+      toApply: null,
+    });
+    useWheelStore.setState({ isConnected: true });
+    useDeviceSettingsStore.setState({ settings: rig });
+    backend.written = [];
+    backend.delays = [];
+    a = add("A", 400).id;
+    b = add("B", 900).id;
+    return initStoreCoordinator();
+  });
+
+  it("leaves the wheel with the last choice, even if a write is slow", async () => {
+    backend.delays = [30, 0];
+    switchProfile(a);
+    switchProfile(b);
+    await vi.waitFor(() => expect(backend.written).toEqual([400, 900]));
+  });
+
+  it("can be undone with unsaved changes", async () => {
+    switchProfile(a);
+    useDeviceSettingsStore
+      .getState()
+      .updateSetting(SettingField.MotionRange, 777);
+    store().markDirty();
+    switchProfile(b);
+    expect([live().effects.motionRange, store().isDirty]).toEqual([900, false]);
+    backend.undo();
+    expect(store().activeProfile?.id).toBe(a);
+    expect([live().effects.motionRange, store().isDirty]).toEqual([777, true]);
+    await vi.waitFor(() => expect(backend.written).toEqual([400, 900, 777]));
+    // The saved profile itself was never changed.
+    expect(store().profiles[0].deviceSettings.effects.motionRange).toBe(400);
+  });
+
+  it("keeps the place and selection of a deleted profile for undo", () => {
+    switchProfile(a);
+    const undo = store().deleteProfile(a);
+    expect([store().profiles.length, store().activeProfile]).toEqual([1, null]);
+    undo();
+    expect(store().profiles.map((p) => p.id)).toEqual([a, b]);
+    expect(store().activeProfile?.id).toBe(a);
+  });
+
+  const [preset] = parsePresets({
+    presets: [
+      {
+        id: "9",
+        name: "Shared",
+        profileData: {
+          name: "x",
+          deviceSettings: {
+            effects: { motionRange: 540 },
+            hardware: { powerLimit: 100, polePairs: 3 },
+          },
+        },
+      },
+    ],
+  });
+
+  it("only installing a preset does not touch the wheel", () => {
+    switchProfile(a);
+    installPreset(preset, "iRacing", false);
+    expect(store().activeProfile?.id).toBe(a);
+    expect(live().effects.motionRange).toBe(400);
+    const added = store().profiles[2];
+    expect([added.presetId, added.game]).toEqual(["9", "iRacing"]);
+    expect(added.deviceSettings.hardware.powerLimit).toBe(30);
+    backend.undo();
+    expect(store().profiles.map((p) => p.id)).toEqual([a, b]);
+  });
+
+  it("installing and using a preset can be undone", () => {
+    switchProfile(a);
+    installPreset(preset, "", true);
+    expect(live().effects.motionRange).toBe(540);
+    expect(live().hardware.powerLimit).toBe(30);
+    backend.undo();
+    expect(store().profiles.map((p) => p.id)).toEqual([a, b]);
+    expect(store().activeProfile?.id).toBe(a);
+    expect(live().effects.motionRange).toBe(400);
+  });
+
+  it("a preset installed without a wheel has no power limit of its own", () => {
+    useWheelStore.setState({ isConnected: false });
+    installPreset(preset, "", false);
+    const { deviceSettings } = store().profiles[2];
+    expect(deviceSettings.hardware).toEqual({});
+    const later = applyWrites(rig, profileWrites(deviceSettings));
+    expect(later.effects.motionRange).toBe(540);
+    expect(later.hardware).toEqual(rig.hardware);
+  });
+
+  it("has no limit on the number of profiles and keeps their games", () => {
+    const profiles = Array.from({ length: 30 }, (_, i) => ({
+      ...store().profiles[0],
+      name: `P${i}`,
+      game: "iRacing",
+    }));
+    expect(store().importProfiles(JSON.stringify({ profiles }))).toBe(30);
+    expect(store().profiles.at(-1)?.game).toBe("iRacing");
+  });
+});
+
+it("finds the game of old profiles and presets", () => {
+  const covers = new GameCovers([{ name: "iRacing", image: "i.jpg" }]);
+  const of = (wheelName: string, game?: string) =>
+    covers.ofProfile({
+      id: "1",
+      name: "x",
+      game,
+      deviceSettings: rig,
+      appPreferences: { wheelName },
+    });
+  expect(of("iRacing")).toBe("iRacing");
+  expect(of("FSR V2 Steering Wheel")).toBe("");
+  expect(of("iRacing", "")).toBe("");
+  expect(covers.image(" IRACING ")).toBe("i.jpg");
+  expect(covers.image("Euro Truck Simulator 2")).toContain("227300");
+  expect(covers.ofPreset({ appPreferences: { wheelName: "Generic" } })).toBe(
+    "",
+  );
+});
+
 describe("community presets", () => {
   const valid = {
     id: "1",
@@ -123,6 +312,26 @@ describe("community presets", () => {
     expect(presets.map((p) => p.id)).toEqual(["1"]);
     expect(presets[0].rig).toEqual({ motor: "10 inch" });
     expect(parsePresets("nonsense")).toEqual([]);
+  });
+
+  it("are filtered by game and sorted", () => {
+    const entry = (id: string, wheelName: string, installs: number) => ({
+      ...valid,
+      id,
+      installs,
+      profileData: { ...valid.profileData, appPreferences: { wheelName } },
+    });
+    const presets = parsePresets({
+      presets: [entry("1", "A", 1), entry("2", "B", 5), entry("3", "A", 9)],
+    });
+    const ids = (game: string) =>
+      filterPresets(
+        presets,
+        { game, sort: "installs", search: "" },
+        new GameCovers([]),
+      ).map((p) => p.id);
+    expect(ids("")).toEqual(["3", "2", "1"]);
+    expect(ids("A")).toEqual(["3", "1"]);
   });
 
   it("can be found by name, author and game", () => {

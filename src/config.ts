@@ -29,7 +29,6 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
 };
 
 export const PROFILE_EXPORT_VERSION = 1;
-export const MAX_PROFILE_SLOTS = 10;
 
 export const DEFAULT_EFFECT_SETTINGS: DeviceSettings["effects"] = {
   motionRange: 900,

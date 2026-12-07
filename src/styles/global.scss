@@ -5,6 +5,7 @@
 @use "./sliders";
 @use "./toggles";
 @use "./selects";
+@use "./dialog";
 @use "./modal";
 
 * {
@@ -87,9 +88,9 @@ select {
 }
 
 .toast {
-  background-color: var(--border) !important;
-  border: 1px solid var(--border) !important;
-  backdrop-filter: blur(10px) !important;
+  // Solid, because messages also appear above pictures
+  background-color: var(--card-bg) !important;
+  border: 1px solid rgba(var(--text-primary-rgb), 0.28) !important;
   border-radius: 0.8rem !important;
   width: 25rem !important;
   padding: 0.5rem !important;
@@ -97,6 +98,10 @@ select {
 
   .toast_title {
     color: var(--text-primary) !important;
+  }
+
+  .toast_description {
+    color: var(--text-secondary) !important;
   }
 
   .toast_icon {
@@ -114,7 +119,7 @@ select {
   .toast_action_button {
     background-color: var(--accent) !important;
     border: 1px solid var(--border) !important;
-    color: var(--text-primary) !important;
+    color: var(--on-accent) !important;
     padding: 1.2rem !important;
     border-radius: 0.5rem !important;
   }

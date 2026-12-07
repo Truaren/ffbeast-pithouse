@@ -6,33 +6,26 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/Button/Button";
 import { DonateModal } from "@/components/ui/DonateModal/DonateModal";
-import { ProfilePanel } from "@/components/ui/ProfilePanel/ProfilePanel";
+import { useProfilesPage } from "@/hooks/use-profiles-page";
 import { errorText, native } from "@/native";
+import { saveActiveProfile } from "@/profile-actions";
 import {
   useAppPreferencesStore,
-  useDeviceSettingsStore,
   useProfileStore,
   useWheelStore,
 } from "@/stores";
 import { confirmToast } from "@/utils/toast";
 
+import { ProfileButton } from "./ProfileButton";
+
 export const Topbar = () => {
-  const { activeProfile, isDirty } = useProfileStore();
-  const [showProfiles, setShowProfiles] = useState(false);
+  const isDirty = useProfileStore((s) => s.isDirty);
+  const { isOpen: isOnProfiles } = useProfilesPage();
   const [showDonate, setShowDonate] = useState(false);
   const navigate = useNavigate();
 
   const { preferences } = useAppPreferencesStore();
   const isPro = preferences.isPro ?? false;
-
-  const activeStats = activeProfile
-    ? {
-        power: activeProfile.deviceSettings?.hardware?.powerLimit ?? 0,
-        degrees: activeProfile.deviceSettings?.effects?.motionRange ?? 0,
-        intensity:
-          activeProfile.deviceSettings?.effects?.totalEffectStrength ?? 0,
-      }
-    : null;
 
   const isConnected = useWheelStore((s) => s.isConnected);
 
@@ -67,20 +60,6 @@ export const Topbar = () => {
   const handleBadgeClick = () => {
     if (!isPro) {
       void navigate("/settings", { state: { tab: "license" } });
-    }
-  };
-
-  const handleSaveToProfile = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!activeProfile) return;
-
-    try {
-      const settings = useDeviceSettingsStore.getState().settings;
-      const preferences = useAppPreferencesStore.getState().preferences;
-      useProfileStore.getState().updateActiveProfile(settings, preferences);
-      toast.success(`Profile "${activeProfile.name}" saved!`);
-    } catch (err) {
-      toast.error((err as Error).message);
     }
   };
 
@@ -150,48 +129,18 @@ export const Topbar = () => {
         </div>
       </div>
 
-      <div className="right" style={{ position: "relative" }}>
-        <button
-          className={`profile_toggle_btn ${showProfiles ? "open" : ""} ${isDirty ? "dirty" : ""}`}
-          onClick={() => setShowProfiles((v) => !v)}
-          title={activeProfile?.name ?? "Manage Profiles"}
-        >
-          <i className="icon fi fi-sr-user" />
-          <span className="profile_name">
-            {activeProfile ? activeProfile.name : "Select Profile"}
-          </span>
-          {activeStats && (
-            <span className="profile_stats">
-              <span className="pstat">
-                <i className="icon fi fi-rr-bolt" />
-                {activeStats.power}%
-              </span>
-              <span className="pstat">
-                <i className="icon fi fi-rr-rotate-right" />
-                {activeStats.degrees}°
-              </span>
-            </span>
-          )}
-          {isDirty && <span className="dirty_dot" />}
-          <i
-            className={`icon fi fi-rr-angle-${showProfiles ? "up" : "down"} chevron`}
-          />
-        </button>
-
-        {activeProfile && (
+      <div className="right">
+        {isDirty && (
           <Button
-            variant={isDirty ? "tonal" : "secondary"}
-            onClick={handleSaveToProfile}
-            title={
-              isDirty ? "Save changes to profile" : "Profile is up to date"
-            }
-            icon="fi fi-sr-disk"
-          />
+            // On the Profiles page, the way back is the main button.
+            variant={isOnProfiles ? "secondary" : "primary"}
+            onClick={saveActiveProfile}
+            title="Store the current settings in the profile"
+          >
+            Save changes
+          </Button>
         )}
-
-        {showProfiles && (
-          <ProfilePanel onClose={() => setShowProfiles(false)} />
-        )}
+        <ProfileButton />
       </div>
 
       {showDonate && <DonateModal onClose={() => setShowDonate(false)} />}

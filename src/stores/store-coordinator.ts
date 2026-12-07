@@ -6,12 +6,13 @@ import {
   applyWrites,
   matchesProfile,
   profileWrites,
+  type SettingWrite,
   type WheelSnapshot,
 } from "@/wheel";
 
 import { useAppPreferencesStore } from "./use-app-preferences-store";
 import { useDeviceSettingsStore } from "./use-device-settings-store";
-import { useProfileStore } from "./use-profile-store";
+import { type ApplyRequest, useProfileStore } from "./use-profile-store";
 import { useWheelStore } from "./use-wheel-store";
 
 /** Connects the backend and the stores. Returns a function that stops it. */
@@ -54,13 +55,32 @@ export function initStoreCoordinator() {
     }
   };
 
-  const applyActiveProfile = async () => {
-    const { activeProfile } = useProfileStore.getState();
-    if (!activeProfile) return;
+  const applyToWheel = async (
+    request: ApplyRequest,
+    writes: SettingWrite[],
+  ) => {
+    if (!useWheelStore.getState().isConnected) return;
+    try {
+      await native.wheelWrite(writes);
+    } catch (e) {
+      toast.error(`Failed to apply "${request.name}"`, {
+        description: errorText(e),
+      });
+      // Show what the wheel really runs with.
+      const snapshot = await native.wheelSnapshot().catch(() => null);
+      if (snapshot && useProfileStore.getState().toApply === request)
+        useDeviceSettingsStore.getState().setSettings(snapshot.settings);
+    }
+  };
 
+  // The backend may handle calls in any order. One after the other, the wheel
+  // always ends up with the profile that was chosen last.
+  let queue = Promise.resolve();
+
+  const apply = (request: ApplyRequest) => {
     const { preferences, replacePreferences } =
       useAppPreferencesStore.getState();
-    const own = activeProfile.appPreferences;
+    const own = request.appPreferences;
     applying = true;
     replacePreferences({
       ...preferences,
@@ -70,21 +90,10 @@ export function initStoreCoordinator() {
     });
     applying = false;
 
-    const writes = profileWrites(activeProfile.deviceSettings);
+    const writes = profileWrites(request.deviceSettings);
     const { settings, setSettings } = useDeviceSettingsStore.getState();
     setSettings(applyWrites(settings, writes));
-
-    if (!useWheelStore.getState().isConnected) return;
-    try {
-      await native.wheelWrite(writes);
-    } catch (e) {
-      toast.error(`Failed to apply "${activeProfile.name}"`, {
-        description: errorText(e),
-      });
-      // Show what the wheel really runs with.
-      const snapshot = await native.wheelSnapshot().catch(() => null);
-      if (snapshot) setSettings(snapshot.settings);
-    }
+    queue = queue.then(() => applyToWheel(request, writes));
   };
 
   const unsubscribers = [
@@ -101,8 +110,8 @@ export function initStoreCoordinator() {
       useWheelStore.setState({ deviceState }),
     ),
     useProfileStore.subscribe(
-      (s) => s.applyRequests,
-      () => void applyActiveProfile(),
+      (s) => s.toApply,
+      (request) => request && apply(request),
     ),
     useAppPreferencesStore.subscribe(
       (s) => s.preferences,

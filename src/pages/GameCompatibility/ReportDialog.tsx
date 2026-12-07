@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Button, Select } from "@/components/ui";
+import { Button, Dialog, Select } from "@/components/ui";
 import { errorText } from "@/native";
 import { serverPost } from "@/server";
 
@@ -47,8 +47,7 @@ export const ReportDialog = ({
     form.description.trim() &&
     (form.tweaks === "No" || form.tweaksText.trim());
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async () => {
     setIsSending(true);
     try {
       const field = (name: string, value: string, inline = true) => ({
@@ -88,118 +87,108 @@ export const ReportDialog = ({
   };
 
   return (
-    <dialog
-      className="compat_dialog"
-      ref={(el) => {
-        if (el && !el.open) el.showModal();
-      }}
-      onClose={onClose}
-      // Esc closes the dialog only, not the page behind it.
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <form onSubmit={(e) => void handleSubmit(e)}>
-        <h2>{game}: report your result</h2>
+    <Dialog onClose={onClose} onSubmit={() => void handleSubmit()}>
+      <h2>{game}: report your result</h2>
 
-        <div className="compat_row">
-          <span>Does the game detect your wheel?</span>
+      <div className="dialog_row">
+        <span>Does the game detect your wheel?</span>
+        <Select
+          label="Does the game detect your wheel?"
+          value={form.detected}
+          options={options("Yes", "No")}
+          onChange={(detected) => set({ detected })}
+        />
+      </div>
+      {form.detected !== "No" && (
+        <div className="dialog_row">
+          <span>Force feedback</span>
           <Select
-            label="Does the game detect your wheel?"
-            value={form.detected}
-            options={options("Yes", "No")}
-            onChange={(detected) => set({ detected })}
+            label="Force feedback"
+            value={form.ffb}
+            options={options("Works correctly", "Has issues", "No FFB")}
+            onChange={(value) => set({ ffb: value })}
           />
         </div>
-        {form.detected !== "No" && (
-          <div className="compat_row">
-            <span>Force feedback</span>
-            <Select
-              label="Force feedback"
-              value={form.ffb}
-              options={options("Works correctly", "Has issues", "No FFB")}
-              onChange={(value) => set({ ffb: value })}
-            />
-          </div>
-        )}
-        <div className="compat_row">
-          <span>Did you have to change something?</span>
-          <Select
-            label="Did you have to change something?"
-            value={form.tweaks}
-            options={options("Yes", "No")}
-            onChange={(tweaks) => set({ tweaks })}
-          />
-        </div>
-        {form.tweaks === "Yes" && (
-          <label>
-            What has to be changed?
-            <textarea
-              rows={4}
-              value={form.tweaksText}
-              onChange={(e) => set({ tweaksText: e.target.value })}
-              placeholder="File names, values and menu settings, step by step"
-            />
-          </label>
-        )}
+      )}
+      <div className="dialog_row">
+        <span>Did you have to change something?</span>
+        <Select
+          label="Did you have to change something?"
+          value={form.tweaks}
+          options={options("Yes", "No")}
+          onChange={(tweaks) => set({ tweaks })}
+        />
+      </div>
+      {form.tweaks === "Yes" && (
         <label>
-          How does it feel?
+          What has to be changed?
           <textarea
-            rows={3}
-            value={form.description}
-            onChange={(e) => set({ description: e.target.value })}
+            rows={4}
+            value={form.tweaksText}
+            onChange={(e) => set({ tweaksText: e.target.value })}
+            placeholder="File names, values and menu settings, step by step"
           />
         </label>
-        <div className="compat_row">
-          <span>Your copy of the game</span>
-          <Select
-            label="Your copy of the game"
-            value={form.version}
-            options={[
-              CHOOSE,
-              { value: "Licensed", label: "Licensed (Steam, Epic, ...)" },
-              { value: "Pirated", label: "Repack" },
-            ]}
-            onChange={(version) => set({ version })}
-          />
-        </div>
-        <fieldset>
-          <legend>Other devices you used</legend>
-          {DEVICES.map((d) => (
-            <label key={d} className="compat_check">
-              <input
-                type="checkbox"
-                checked={form.devices.includes(d)}
-                onChange={(e) =>
-                  set({
-                    devices: e.target.checked
-                      ? [...form.devices, d]
-                      : form.devices.filter((x) => x !== d),
-                  })
-                }
-              />
-              {d}
-            </label>
-          ))}
-        </fieldset>
-        <label>
-          Your name (optional)
-          <input
-            type="text"
-            value={form.username}
-            onChange={(e) => set({ username: e.target.value })}
-            placeholder="Anonymous"
-          />
-        </label>
+      )}
+      <label>
+        How does it feel?
+        <textarea
+          rows={3}
+          value={form.description}
+          onChange={(e) => set({ description: e.target.value })}
+        />
+      </label>
+      <div className="dialog_row">
+        <span>Your copy of the game</span>
+        <Select
+          label="Your copy of the game"
+          value={form.version}
+          options={[
+            CHOOSE,
+            { value: "Licensed", label: "Licensed (Steam, Epic, ...)" },
+            { value: "Pirated", label: "Repack" },
+          ]}
+          onChange={(version) => set({ version })}
+        />
+      </div>
+      <fieldset>
+        <legend>Other devices you used</legend>
+        {DEVICES.map((d) => (
+          <label key={d} className="dialog_check">
+            <input
+              type="checkbox"
+              checked={form.devices.includes(d)}
+              onChange={(e) =>
+                set({
+                  devices: e.target.checked
+                    ? [...form.devices, d]
+                    : form.devices.filter((x) => x !== d),
+                })
+              }
+            />
+            {d}
+          </label>
+        ))}
+      </fieldset>
+      <label>
+        Your name (optional)
+        <input
+          type="text"
+          value={form.username}
+          onChange={(e) => set({ username: e.target.value })}
+          placeholder="Anonymous"
+        />
+      </label>
 
-        <footer>
-          <span>The report is public.</span>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!isComplete || isSending}>
-            {isSending ? "Sending..." : "Send report"}
-          </Button>
-        </footer>
-      </form>
-    </dialog>
+      <footer>
+        <span>The report is public.</span>
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!isComplete || isSending}>
+          {isSending ? "Sending..." : "Send report"}
+        </Button>
+      </footer>
+    </Dialog>
   );
 };
