@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The quickest way is **Settings → Report a problem → Send report** in the app: it attaches the log for you.
+        If you report here, please attach the log: **Settings → Report a problem → Log → Open folder**.
+  - type: input
+    id: version
+    attributes:
+      label: Pit House version
+      description: Shown in the top bar, for example 5.0.0-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Update channel
+      options: [Stable, Preview]
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Wheel firmware
+      description: Settings → License → Firmware
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you do just before?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Drag the newest file from the log folder here.
