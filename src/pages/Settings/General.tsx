@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Button, ToggleSwitch } from "@/components/ui";
+import { Button, Select, ToggleSwitch } from "@/components/ui";
 import { useHotkeyCapture } from "@/hooks/use-hotkey-capture";
 import { hotkeyLabel } from "@/hotkey";
 import { type AppSettings, errorText, native } from "@/native";
@@ -75,13 +75,18 @@ const Hotkey = () => {
 };
 
 export const General = () => {
-  const { autoCheckUpdates, performance } = useAppPreferencesStore(
-    (s) => s.preferences,
-  );
-  const { setAutoCheckUpdates, setPerformanceSetting } =
+  const { autoCheckUpdates, updateChannel, performance } =
+    useAppPreferencesStore((s) => s.preferences);
+  const { setAutoCheckUpdates, setUpdateChannel, setPerformanceSetting } =
     useAppPreferencesStore.getState();
-  const { checkForUpdate, isChecking, latestVersion, updateAvailable } =
-    useUpdateStore();
+  const channel = updateChannel ?? "stable";
+  const {
+    checkForUpdate,
+    isChecking,
+    latestVersion,
+    updateAvailable,
+    setModalOpen,
+  } = useUpdateStore();
   const versionNote = `Version ${__APP_VERSION__}${
     updateAvailable
       ? `, ${updateAvailable.version.replace(/^v/, "")} is available`
@@ -98,19 +103,47 @@ export const General = () => {
       </Group>
       <Group title="Updates">
         <Row title="Check for updates at start" note={versionNote}>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={isChecking}
-            onClick={() => void checkForUpdate(true)}
-          >
-            {isChecking ? "Checking..." : "Check now"}
-          </Button>
+          {updateAvailable ? (
+            <Button size="sm" onClick={() => setModalOpen(true)}>
+              Update
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isChecking}
+              onClick={() => void checkForUpdate(true)}
+            >
+              {isChecking ? "Checking..." : "Check now"}
+            </Button>
+          )}
           <ToggleSwitch
             label="Check for updates at start"
             hideLabel
             checked={autoCheckUpdates}
             onToggle={setAutoCheckUpdates}
+          />
+        </Row>
+        <Row
+          title="Update channel"
+          note={
+            channel === "preview"
+              ? "Preview: also versions that are not released yet. They can have bugs"
+              : "Stable: finished releases only"
+          }
+        >
+          <Select
+            label="Update channel"
+            size="sm"
+            value={channel}
+            options={[
+              { value: "stable", label: "Stable" },
+              { value: "preview", label: "Preview" },
+            ]}
+            onChange={(value) => {
+              setUpdateChannel(value === "preview" ? "preview" : "stable");
+              void useUpdateStore.getState().checkForUpdate(true);
+            }}
           />
         </Row>
       </Group>

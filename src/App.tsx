@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { HashRouter } from "react-router-dom";
 import { toast, Toaster } from "sonner";
 
+import { ReportDialog, useReportStore } from "@/components/report";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { UpdateModal } from "@/components/ui/UpdateModal/UpdateModal";
 import { useAutoProfiles } from "@/hooks/use-auto-profiles";
@@ -35,6 +36,22 @@ const App = () => {
       void checkForUpdate();
   }, []);
 
+  // After an update, and after a crash of the last run.
+  useEffect(() => {
+    native
+      .appInfo()
+      .then(({ version, justUpdated }) => {
+        if (justUpdated) toast.success(`Updated to version ${version}`);
+      })
+      .catch(() => undefined);
+    native
+      .crashPending()
+      .then((crash) => {
+        if (crash) useReportStore.getState().open({ crash });
+      })
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     document.body.classList.toggle("safe-mode", safeMode);
   }, [safeMode]);
@@ -60,6 +77,7 @@ const App = () => {
   return (
     <>
       <UpdateModal />
+      <ReportDialog />
       <Toaster
         position="top-center"
         toastOptions={{

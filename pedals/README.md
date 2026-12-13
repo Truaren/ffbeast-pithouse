@@ -1,5 +1,9 @@
 # Adding your own pedals
 
+Most pedals need no definition: use **Set up pedals** on the Pedals page. It finds
+the axes and their range while you press. Write a definition only if that does not
+work, or for pedals that store their calibration themselves.
+
 A pedal definition is a folder with a `pedal.json` file. Put your folder here,
 so updates do not remove it:
 
@@ -7,7 +11,7 @@ so updates do not remove it:
 {PEDALS_DIR}
 ```
 
-Restart the app, choose your pedals under **Config** and press **Load**.
+Restart the app and choose your pedals under **More**, **Pedal model**.
 
 ## Example
 
@@ -42,8 +46,8 @@ Leave out a pedal you do not have.
 | `min`      | Lowest raw value, 0 if left out                                  |
 | `inverted` | `true` if the value falls when the pedal is pressed              |
 
-If a pedal shows nothing or jumps, try other offsets. **Debug Record** saves the
-raw values to a file.
+If a pedal shows nothing or jumps, try other offsets. **Record debug data**
+under **More** saves the raw values to a file.
 
 Calibration and dead zones are kept by the app. Pedals that store them
 themselves need a `deviceConfig`; see the bundled `FEEL-VR Pedals Lite`.

@@ -1,0 +1,5 @@
+# The hidapi C backend needs the MSVC headers; the GNU toolchain cannot build it
+# on a machine without MinGW headers.
+[toolchain]
+channel = "stable-x86_64-pc-windows-msvc"
+components = ["clippy", "rustfmt"]

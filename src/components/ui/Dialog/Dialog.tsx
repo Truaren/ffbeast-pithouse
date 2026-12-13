@@ -2,14 +2,16 @@
 export const Dialog = ({
   onClose,
   onSubmit,
+  className,
   children,
 }: {
   onClose: () => void;
   onSubmit: () => void;
+  className?: string;
   children: React.ReactNode;
 }) => (
   <dialog
-    className="dialog_comp"
+    className={className ? `dialog_comp ${className}` : "dialog_comp"}
     ref={(el) => {
       if (el && !el.open) el.showModal();
     }}

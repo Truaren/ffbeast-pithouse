@@ -7,7 +7,7 @@ import {
 } from "@/config";
 import { native } from "@/native";
 import { type Theme } from "@/theme";
-import type { AppPreferences } from "@/types";
+import type { AppPreferences, UpdateChannel } from "@/types";
 import { cropTransparentAny } from "@/utils/crop";
 
 import { diskWriter } from "./persist";
@@ -33,6 +33,7 @@ interface AppPreferencesActions {
     axisIndex: number,
   ) => void;
   setAutoCheckUpdates: (val: boolean) => void;
+  setUpdateChannel: (channel: UpdateChannel) => void;
   setIsPro: (val: boolean) => void;
   addAutoProfile: (exeName: string, profileId: string) => void;
   removeAutoProfile: (exeName: string) => void;
@@ -207,6 +208,11 @@ export const useAppPreferencesStore = create<AppPreferencesStore>()(
           ...state.preferences,
           autoCheckUpdates: val,
         },
+      }));
+    },
+    setUpdateChannel: (channel) => {
+      set((state) => ({
+        preferences: { ...state.preferences, updateChannel: channel },
       }));
     },
 

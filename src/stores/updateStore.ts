@@ -1,83 +1,101 @@
 import { toast } from "sonner";
 import { create } from "zustand";
 
-interface ReleaseInfo {
-  version: string;
-  notes: string;
-  url: string;
-}
+import { errorText, native, onNative, type Release } from "@/native";
+
+import { flushWrites } from "./persist";
+import { useAppPreferencesStore } from "./use-app-preferences-store";
+
+export type InstallStep =
+  | { step: "idle" }
+  | { step: "downloading"; received: number; total: number }
+  | { step: "installing" }
+  | { step: "failed"; error: string };
 
 interface UpdateStore {
-  checkForUpdate: (showToastIfLatest?: boolean) => Promise<void>;
-  updateAvailable: ReleaseInfo | null;
-  setUpdateAvailable: (info: ReleaseInfo | null) => void;
+  /** A newer release than this one. */
+  updateAvailable: Release | null;
+  /** The update window is shown. "Later" hides it, Settings shows it again. */
+  isModalOpen: boolean;
+  latestVersion: string | null;
   isChecking: boolean;
   hasCheckedOnStartup: boolean;
-  latestVersion: string | null;
+  install: InstallStep;
   setHasCheckedOnStartup: (checked: boolean) => void;
+  setModalOpen: (open: boolean) => void;
+  checkForUpdate: (showToastIfLatest?: boolean) => Promise<void>;
+  /** Downloads, installs and restarts. Returns only if that failed. */
+  installUpdate: () => Promise<void>;
 }
 
-const compareVersions = (v1: string, v2: string) => {
-  const p1 = v1.replace(/^v/, "").split(".").map(Number);
-  const p2 = v2.replace(/^v/, "").split(".").map(Number);
-
-  for (let i = 0; i < Math.max(p1.length, p2.length); i++) {
-    const n1 = p1[i] || 0;
-    const n2 = p2[i] || 0;
-    if (n1 > n2) return 1;
-    if (n1 < n2) return -1;
-  }
-  return 0;
-};
-
-interface GithubRelease {
-  tag_name: string;
-  body: string;
-  html_url: string;
-}
-
-declare const __APP_VERSION__: string;
+let checkAgain: { showToastIfLatest: boolean } | null = null;
 
 export const useUpdateStore = create<UpdateStore>((set, get) => ({
   updateAvailable: null,
+  isModalOpen: false,
+  latestVersion: null,
   isChecking: false,
   hasCheckedOnStartup: false,
-  latestVersion: null,
+  install: { step: "idle" },
   setHasCheckedOnStartup: (checked) => set({ hasCheckedOnStartup: checked }),
-  setUpdateAvailable: (info) => set({ updateAvailable: info }),
+  setModalOpen: (open) => set({ isModalOpen: open }),
+
   checkForUpdate: async (showToastIfLatest = false) => {
-    if (get().isChecking) return;
+    // A check asked for while one runs (say, after a change of channel) runs
+    // when it ends, so the answer always fits the current channel.
+    if (get().isChecking) {
+      checkAgain = { showToastIfLatest };
+      return;
+    }
     set({ isChecking: true });
-
     try {
-      const response = await fetch(
-        "https://api.github.com/repos/Truaren/ffbeast-pithouse/releases/latest",
-      );
-      if (!response.ok) throw new Error("Failed to fetch release info");
-
-      const data = (await response.json()) as GithubRelease;
-      const fetchedLatestVersion = data.tag_name;
-      const currentVersion = __APP_VERSION__;
-
-      set({ latestVersion: fetchedLatestVersion });
-
-      if (compareVersions(fetchedLatestVersion, currentVersion) > 0) {
-        set({
-          updateAvailable: {
-            version: fetchedLatestVersion,
-            notes: data.body,
-            url: data.html_url,
-          },
+      const channel =
+        useAppPreferencesStore.getState().preferences.updateChannel ?? "stable";
+      const release = await native.updateCheck(channel === "preview");
+      set({ latestVersion: release.version });
+      if (release.newer) set({ updateAvailable: release, isModalOpen: true });
+      else {
+        // An update offered by the other channel is gone.
+        set({ updateAvailable: null, isModalOpen: false });
+        if (showToastIfLatest) toast.success("You are on the latest version.");
+      }
+    } catch (e) {
+      if (showToastIfLatest)
+        toast.error("Failed to check for updates", {
+          description: errorText(e),
         });
-      } else if (showToastIfLatest) {
-        toast.success("You are on the latest version.");
-      }
-    } catch (e: unknown) {
-      if (showToastIfLatest) {
-        toast.error("Failed to check for updates: " + (e as Error).message);
-      }
     } finally {
       set({ isChecking: false });
+      const again = checkAgain;
+      checkAgain = null;
+      if (again) void get().checkForUpdate(again.showToastIfLatest);
+    }
+  },
+
+  installUpdate: async () => {
+    const release = get().updateAvailable;
+    if (!release?.zip || get().install.step === "downloading") return;
+    set({
+      install: { step: "downloading", received: 0, total: release.zip.size },
+    });
+    const stops = [
+      onNative("update:progress", ({ received, total }) =>
+        set({ install: { step: "downloading", received, total } }),
+      ),
+      onNative("update:installing", () =>
+        set({ install: { step: "installing" } }),
+      ),
+    ];
+    try {
+      // The app quits when the update is in place.
+      await flushWrites();
+      await native.updateInstall(release.zip);
+      // The app quits right after a successful install.
+      set({ install: { step: "installing" } });
+    } catch (e) {
+      set({ install: { step: "failed", error: errorText(e) } });
+    } finally {
+      stops.forEach((stop) => stop());
     }
   },
 }));

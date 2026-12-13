@@ -11,7 +11,12 @@ import {
   hydratePreferences,
   hydrateProfiles,
   initStoreCoordinator,
+  useAppPreferencesStore,
+  useProfileStore,
 } from "./stores";
+import { forwardErrorsToLog, logInfo } from "./ui-log";
+
+forwardErrorsToLog();
 
 if (!import.meta.env.DEV) {
   window.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -25,6 +30,13 @@ async function start() {
   } catch (e) {
     console.error("Failed to load stored data:", e);
   }
+  const { preferences } = useAppPreferencesStore.getState();
+  const { profiles } = useProfileStore.getState();
+  logInfo(
+    `stored data: theme ${preferences.theme}, update channel ${preferences.updateChannel ?? "stable"}, ` +
+      `${profiles.length} profiles, default ${profiles.find((p) => p.isDefault)?.name ?? "none"}, ` +
+      `${preferences.autoProfiles.length} auto profile rules`,
+  );
   initStoreCoordinator();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

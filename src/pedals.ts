@@ -21,6 +21,35 @@ export interface PedalPlugin {
   id: string;
   name: string;
   inverted: Record<PedalName, boolean>;
+  /** Pedals it does not have. */
+  missing: PedalName[];
+  /** Pedals on the same axis as another one. */
+  shared: PedalName[];
+}
+
+export interface ScanAxis {
+  min: number;
+  max: number;
+  /** Null until the device has reported it. */
+  value: number | null;
+}
+
+/** A controller, while the setup listens to all of them. */
+export interface ScanDevice {
+  id: string;
+  name: string;
+  /** Set for pedals whose axes are known from a definition. */
+  plugin: string | null;
+  /** The definition made by an earlier setup of this device. */
+  found: string | null;
+  assigned: Partial<Record<PedalName, number>>;
+  axes: ScanAxis[];
+}
+
+/** What the setup decided for a pedal. */
+export interface PedalChoice extends Range {
+  axis: number;
+  inverted: boolean;
 }
 
 export interface PedalStatus {

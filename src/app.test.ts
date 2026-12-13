@@ -7,9 +7,25 @@ import {
   buildGames,
   instructions,
 } from "@/pages/GameCompatibility/compatibility";
+import {
+  canFinish,
+  isInverted,
+  rawRange,
+  sharedAxis,
+  travelOf,
+} from "@/pages/Pedals/capture";
+import { applyCurve, movePoint, presetOf, PRESETS } from "@/pages/Pedals/curve";
+import { parseSettings, serializeSettings } from "@/pages/Pedals/settings";
+import {
+  initialWizard,
+  type WizardAction,
+  wizardReducer,
+  type WizardState,
+} from "@/pages/Pedals/wizard";
 import { GameCovers } from "@/pages/Profiles/games";
 import { filterPresets } from "@/pages/Profiles/presets";
 import { findPedalPad, pedalTravel } from "@/pedal-input";
+import type { PedalName, ScanDevice } from "@/pedals";
 import { withDeadzones } from "@/pedals";
 import { installPreset, switchProfile } from "@/profile-actions";
 import { matchesSearch, parsePresets } from "@/server";
@@ -20,6 +36,7 @@ import {
   useProfileStore,
   useWheelStore,
 } from "@/stores";
+import { diskWriter, flushWrites } from "@/stores/persist";
 import { parsePreferences } from "@/stores/use-app-preferences-store";
 import {
   adoptPreset,
@@ -123,6 +140,272 @@ it("the sidebar keeps the order of the user and adds new pages last", () => {
   expect(order(sidebarItems(["a", "b", "c", "d"], moved))).toBe("dcab");
 });
 
+describe("pedal setup", () => {
+  type Feet = Partial<Record<PedalName, number>>;
+  /** Raw values of pedals from 0 to 1000, with a little noise. */
+  type Model = (feet: Required<Feet>) => number[];
+  const separate: Model = (f) => [
+    500,
+    950 - f.throttle * 900,
+    100 + f.brake * 700,
+    60 + f.clutch * 850,
+  ];
+  const oneAxis: Model = (f) => [
+    500 + f.throttle * 450 - f.brake * 430,
+    940 - f.clutch * 800,
+  ];
+
+  class Session {
+    state: WizardState = initialWizard;
+    now = 0;
+    constructor(
+      readonly model: Model,
+      readonly extra: Partial<ScanDevice> = {},
+    ) {}
+
+    device(feet: Feet): ScanDevice {
+      const noise = this.now % 32 ? 2 : -2;
+      return {
+        id: "usb",
+        name: "Pedals",
+        plugin: null,
+        found: null,
+        assigned: {},
+        axes: this.model({ throttle: 0, brake: 0, clutch: 0, ...feet }).map(
+          (v) => ({ min: 0, max: 1000, value: Math.round(v + noise) }),
+        ),
+        ...this.extra,
+      };
+    }
+    dispatch(action: WizardAction) {
+      this.state = wizardReducer(this.state, action);
+    }
+    hold(feet: Feet, ms: number) {
+      for (let t = 0; t < ms; t += 16) {
+        this.now += 16;
+        const devices = [this.device(feet)];
+        this.dispatch({ type: "scan", devices, now: this.now });
+      }
+    }
+    /** Presses a pedal slowly, up to a part of its travel, and lets it go. */
+    press(pedal: PedalName, depth = 1) {
+      for (let i = 0; i <= 10; i++)
+        this.hold({ [pedal]: (depth * i) / 10 }, 16);
+      for (let i = 10; i >= 0; i--)
+        this.hold({ [pedal]: (depth * i) / 10 }, 16);
+    }
+    begin(only?: PedalName, kept = {}) {
+      this.hold({}, 50);
+      this.dispatch({ type: "begin", id: "usb", kept, only, now: this.now });
+    }
+    act(type: "done" | "skip" | "startOver") {
+      this.dispatch({ type, now: this.now });
+    }
+    travel(feet: Feet) {
+      const values = this.device(feet).axes.map((a) => a.value! / 1000);
+      return (["throttle", "brake", "clutch"] as const).map((p) => {
+        const axis = this.state.assigned[p];
+        return axis ? Math.round(travelOf(axis, values) * 100) : null;
+      });
+    }
+    setUp(pedal: PedalName) {
+      expect(this.state.capture?.pedal).toBe(pedal);
+      this.hold({}, 700);
+      this.press(pedal);
+      this.press(pedal);
+      this.act("done");
+    }
+  }
+
+  it("finds the device that moves", () => {
+    const s = new Session(separate);
+    s.hold({}, 500);
+    expect(s.state.wanted).toBeNull();
+    s.press("brake");
+    expect(s.state.wanted).toBe("usb");
+  });
+
+  for (const [name, model, axes, inverted] of [
+    ["mixed axes", separate, [1, 2, 3], [true, false, false]],
+    ["two pedals on one axis", oneAxis, [0, 0, 1], [false, true, true]],
+  ] as const)
+    it(`finds ${name}`, () => {
+      const s = new Session(model);
+      s.begin();
+      for (const p of ["throttle", "brake", "clutch"] as const) s.setUp(p);
+      expect(s.state.capture).toBeNull();
+      const { throttle, brake, clutch } = s.state.assigned;
+      const found = [throttle!, brake!, clutch!];
+      expect(found.map((a) => a.axis)).toEqual(axes);
+      expect(found.map(isInverted)).toEqual(inverted);
+      expect(s.travel({})).toEqual([0, 0, 0]);
+      expect(s.travel({ throttle: 1 })).toEqual([100, 0, 0]);
+      expect(s.travel({ brake: 1 })).toEqual([0, 100, 0]);
+      expect(s.travel({ clutch: 1 })).toEqual([0, 0, 100]);
+      expect(sharedAxis(s.state.assigned)).toEqual(
+        model === oneAxis ? ["throttle", "brake"] : null,
+      );
+    });
+
+  it("collects until the user is done", () => {
+    const s = new Session(separate);
+    s.begin();
+    s.hold({}, 700);
+    s.act("done");
+    expect(s.state.capture?.pedal).toBe("throttle");
+    s.press("throttle", 0.5);
+    const { lowest } = s.state.capture!;
+    s.press("throttle", 1);
+    s.hold({}, 3000);
+    const { capture } = s.state;
+    expect(capture?.pedal).toBe("throttle");
+    expect(capture?.presses).toBe(2);
+    expect(capture!.lowest).toBeLessThan(lowest - 0.3);
+    expect(canFinish(capture!)).toBe(true);
+    s.act("startOver");
+    expect(s.state.capture).toMatchObject({ phase: "rest", presses: 0 });
+  });
+
+  it("another pedal on the same axis does not spoil the range", () => {
+    const s = new Session(oneAxis);
+    s.begin();
+    s.hold({}, 700);
+    s.press("throttle");
+    s.press("brake");
+    s.press("throttle");
+    s.act("done");
+    const { min, max } = rawRange(
+      s.state.assigned.throttle!,
+      s.device({}).axes,
+    );
+    expect(min).toBeGreaterThan(490);
+    expect(max).toBeGreaterThan(930);
+    // The throttle is taken, its axis is not.
+    s.hold({}, 700);
+    s.press("throttle");
+    expect(s.state.capture?.phase).toBe("press");
+  });
+
+  it("a pedal that comes back late is still released", () => {
+    const s = new Session((f) => [100 + f.throttle * 800]);
+    s.begin();
+    s.hold({}, 700);
+    s.press("throttle");
+    s.hold({ throttle: 0.05 }, 300);
+    s.hold({ throttle: 1 }, 300);
+    s.hold({ throttle: 0.05 }, 300);
+    s.act("done");
+    expect(s.travel({ throttle: 0.05 })[0]).toBe(0);
+    expect(s.travel({ throttle: 1 })[0]).toBe(100);
+  });
+
+  it("skipping keeps an earlier calibration, or none", () => {
+    const clutch = { axis: 3, rest: 0.06, end: 0.9 };
+    const s = new Session(separate);
+    s.begin(undefined, { clutch });
+    s.act("skip");
+    s.setUp("brake");
+    s.act("skip");
+    expect(s.state.capture).toBeNull();
+    expect(s.state.assigned.throttle).toBeUndefined();
+    expect(s.state.assigned.clutch).toEqual(clutch);
+    expect(s.state.changed).toEqual(["brake"]);
+  });
+
+  it("can set up one pedal and leave the others alone", () => {
+    const kept = {
+      throttle: { axis: 1, rest: 0.95, end: 0.05 },
+      brake: { axis: 2, rest: 0.1, end: 0.5 },
+    };
+    const s = new Session(separate);
+    s.begin("brake", kept);
+    s.setUp("brake");
+    expect(s.state.capture).toBeNull();
+    expect(s.state.assigned.throttle).toEqual(kept.throttle);
+    expect(s.travel({ brake: 1 })).toEqual([0, 100, null]);
+  });
+
+  it("uses the known axes of a defined model and starts again if unplugged", () => {
+    const s = new Session(separate, {
+      plugin: "Known",
+      assigned: { throttle: 1, brake: 2 },
+    });
+    s.begin();
+    s.hold({}, 700);
+    s.press("brake");
+    expect(s.state.capture).toMatchObject({
+      pedal: "throttle",
+      phase: "press",
+    });
+    s.press("throttle");
+    s.act("done");
+    s.setUp("brake");
+    expect(s.state.capture).toBeNull();
+    s.dispatch({ type: "scan", devices: [], now: s.now });
+    expect(s.state.deviceId).toBeNull();
+  });
+});
+
+describe("pedal curves", () => {
+  it("go through their points and never back down", () => {
+    const steep = movePoint(PRESETS.Linear, 1, 0.45, 0.02);
+    for (const points of [...Object.values(PRESETS), steep]) {
+      for (const [x, y] of points) expect(applyCurve(points, x)).toBeCloseTo(y);
+      let last = 0;
+      for (let x = 0; x <= 1; x += 0.01) {
+        const y = applyCurve(points, x);
+        expect(y).toBeGreaterThanOrEqual(last - 1e-9);
+        last = y;
+      }
+    }
+    expect(applyCurve(PRESETS.Linear, 0.4)).toBeCloseTo(0.4);
+    expect(presetOf(steep)).toBeNull();
+  });
+
+  it("points stay between their neighbors", () => {
+    const p = movePoint(PRESETS.Linear, 2, 5, 5);
+    expect(p[2][0]).toBeLessThan(p[3][0]);
+    expect(p[2][1]).toBe(0.75);
+    expect(movePoint(PRESETS.Linear, 0, 0.5, 0.1)[0]).toEqual([0, 0.1]);
+  });
+
+  it("settings of earlier versions keep their curves", () => {
+    // Stored with the Y axis pointing down
+    const old = JSON.stringify({
+      curves: {
+        clutch: [
+          [0, 1],
+          [0.25, 0.75],
+          [0.5, 0.5],
+          [0.75, 0.25],
+          [1, 0],
+        ],
+        brake: [
+          [0, 1],
+          [0.25, 0.92],
+          [0.5, 0.72],
+          [0.75, 0.38],
+          [1, 0],
+        ],
+        throttle: [
+          [0, 1],
+          [0.3, 0.6],
+          [1, 0],
+        ],
+      },
+      labels: { clutch: "C", brake: "B", throttle: "T" },
+    });
+    const settings = parseSettings(old);
+    expect(presetOf(settings.curves.clutch)).toBe("Linear");
+    expect(presetOf(settings.curves.brake)).toBe("Soft start");
+    expect(settings.curves.throttle[1][1]).toBeCloseTo(0.4);
+    expect(settings.labels.brake).toBe("B");
+    const again = parseSettings(serializeSettings(settings));
+    expect(presetOf(again.curves.brake)).toBe("Soft start");
+    expect(presetOf(parseSettings("{broken").curves.brake)).toBe("Linear");
+  });
+});
+
 it("hotkeys need a modifier unless the key is not for typing", () => {
   const key = (code: string, mods = {}) => ({
     key: code,
@@ -156,6 +439,7 @@ const backend = vi.hoisted(() => ({
   /** Motion range of every finished write. */
   written: [] as number[],
   delays: [] as number[],
+  saved: [] as [string, unknown][],
   undo: () => undefined as void,
 }));
 vi.mock("@tauri-apps/api/event", () => ({
@@ -164,8 +448,16 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: async (
     command: string,
-    args?: { writes: { field: number; value: number }[] },
+    args?: {
+      writes: { field: number; value: number }[];
+      file?: string;
+      value?: unknown;
+    },
   ) => {
+    if (command === "save_data" && args?.file) {
+      backend.saved.push([args.file, args.value]);
+      return null;
+    }
     if (command !== "wheel_write" || !args) return null;
     await new Promise((r) => setTimeout(r, backend.delays.shift() ?? 0));
     const range = args.writes.find((w) => w.field === 5);
@@ -440,5 +732,29 @@ describe("compatibility", () => {
       { reviews: [report("1", "Works correctly"), { id: "2" }, 5] },
     );
     expect(list.map((g) => g.name)).toEqual(["Wreckfest", "A"]);
+  });
+});
+
+describe("saving", () => {
+  const numbers = () => backend.saved.filter(([, v]) => typeof v === "number");
+
+  it("writes only the newest value, and at once when flushed", async () => {
+    backend.saved.length = 0;
+    const write = diskWriter<number>("preferences");
+    write(1);
+    write(2);
+    await flushWrites();
+    expect(numbers()).toEqual([["preferences", 2]]);
+    await flushWrites();
+    expect(numbers()).toHaveLength(1);
+  });
+
+  it("still writes after the delay without a flush", async () => {
+    backend.saved.length = 0;
+    const write = diskWriter<number>("profiles");
+    write(3);
+    expect(numbers()).toEqual([]);
+    await new Promise((r) => setTimeout(r, 350));
+    expect(numbers()).toEqual([["profiles", 3]]);
   });
 });

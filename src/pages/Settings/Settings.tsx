@@ -27,7 +27,12 @@ const SECTIONS: {
   },
   { id: "menu", title: "Menu", icon: "menu", component: MenuEditor },
   { id: "license", title: "License", icon: "license", component: License },
-  { id: "feedback", title: "Feedback", icon: "feedback", component: Feedback },
+  {
+    id: "feedback",
+    title: "Report a problem",
+    icon: "feedback",
+    component: Feedback,
+  },
   { id: "about", title: "About", icon: "about", component: About },
 ];
 

@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 
 import { errorText, native, onNative } from "@/native";
+import { logInfo } from "@/ui-log";
 import { formatDeviceId } from "@/utils";
 import {
   applyWrites,
@@ -91,6 +92,7 @@ export function initStoreCoordinator() {
     applying = false;
 
     const writes = profileWrites(request.deviceSettings);
+    logInfo(`profile "${request.name}" applied, ${writes.length} values`);
     const { settings, setSettings } = useDeviceSettingsStore.getState();
     setSettings(applyWrites(settings, writes));
     queue = queue.then(() => applyToWheel(request, writes));

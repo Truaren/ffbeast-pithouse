@@ -2,382 +2,534 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1.25rem;
   height: 100%;
-  overflow-y: auto;
+  padding: 1.25rem;
+
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
 }
 
-// ─── Status Bar ───────────────────────────────────────
-.pedal_plugin_bar {
+.pedals_bar {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.4rem 0.7rem;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  font-size: var(--font-s);
-  flex-shrink: 0;
 
-  .pedal_status_indicator {
+  > :first-child {
+    margin-right: auto;
+  }
+
+  p {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-right: 10px;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: var(--font-m);
 
-    .status_dot {
-      width: 8px;
-      height: 8px;
+    i {
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
-      background: #ef4444;
-      box-shadow: 0 0 5px rgba(239, 68, 68, 0.4);
-      transition: all 0.2s;
+      background: rgba(var(--text-primary-rgb), 0.3);
 
       &.connected {
-        background: #22c55e;
-        box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+        background: var(--status-good);
       }
-    }
-
-    .status_text {
-      font-weight: 600;
-      color: var(--text-secondary);
-      font-size: 0.75rem;
     }
   }
 }
 
-// ─── Grid ─────────────────────────────────────────────
+.pedals_hint {
+  color: var(--text-secondary);
+  font-size: var(--font-s);
+}
+
+.pedals_warning {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid color-mix(in srgb, #e3a008 50%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, #e3a008 14%, transparent);
+  font-size: var(--font-s);
+}
+
 .pedals_grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  align-items: start; /* cards don't stretch to fill — kills empty space */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.875rem;
 }
 
-// ─── Card ─────────────────────────────────────────────
+// ─── One pedal ────────────────────────────────────────
 .pedal_card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  background: var(--card-bg);
+  --pedal: #a78bfa;
+  min-width: 0;
+  padding: 0.8rem 1rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  padding: 0.7rem;
-  transition: border-color 0.2s;
+  border-radius: 16px;
+  background: var(--card-bg);
 
-  &.pedal_card_calibrating {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.14);
+  &.brake {
+    --pedal: #f87171;
   }
-  &.pedal_card_collapsed {
-    gap: 0.35rem;
+
+  &.throttle {
+    --pedal: #34d399;
   }
-  &.pedal_card_hidden {
-    opacity: 0.55;
-    border-style: dashed;
-    .pedal_hidden_label {
+
+  [data-theme^="light"] & {
+    --pedal: #7c5ce0;
+
+    &.brake {
+      --pedal: #d63b3b;
+    }
+
+    &.throttle {
+      --pedal: #0f8a60;
+    }
+  }
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    height: 2rem;
+    margin-bottom: 0.4rem;
+
+    h2 {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 1.0625rem;
+      font-weight: 650;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    input {
       flex: 1;
+      min-width: 0;
+      padding: 0.1rem 0.45rem;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-s);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-weight: 650;
+      outline: none;
+    }
+  }
+
+  > footer {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.5rem;
+
+    .toggle-wrapper {
+      gap: 0.45rem;
+      margin-right: auto;
       font-size: var(--font-s);
-      color: var(--text-secondary);
-      em {
-        font-style: italic;
-        opacity: 0.7;
-      }
+    }
+
+    .button_comp.sm {
+      padding: 0 0.5rem;
     }
   }
 }
 
-// ─── Card Header ──────────────────────────────────────
-.pedal_card_header {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 24px;
-  .pedal_dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    flex-shrink: 0;
+.pedal_percent {
+  color: var(--pedal);
+  font-size: 1.6rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pedal_chip {
+  flex-shrink: 0;
+  padding: 0.15rem 0.7rem;
+  border-radius: 1rem;
+  background: rgba(var(--text-primary-rgb), 0.1);
+  font-size: var(--font-s);
+  font-weight: 600;
+
+  &.good {
+    background: color-mix(in srgb, var(--status-good) 24%, transparent);
   }
-  h3 {
-    font-size: var(--font-m);
-    font-weight: 700;
+
+  &.now {
+    background: var(--pedal);
+    color: #111111;
+
+    [data-theme^="light"] & {
+      color: #ffffff;
+    }
+  }
+}
+
+.pedal_curve {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 4%, var(--card-bg));
+  touch-action: none;
+  fill: none;
+
+  .grid {
+    stroke: rgba(var(--text-primary-rgb), 0.1);
+  }
+
+  .area {
+    fill: var(--pedal);
+    opacity: 0.13;
+  }
+
+  .line {
+    stroke: var(--pedal);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+
+  .guide {
+    stroke: var(--text-primary);
+    stroke-width: 2;
+    stroke-dasharray: 4 5;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .point {
+    fill: var(--card-bg);
+    stroke: var(--pedal);
+    stroke-width: 3;
+    cursor: grab;
+
+    &:hover,
+    &:focus-visible {
+      fill: var(--pedal);
+    }
+  }
+
+  .live {
+    fill: var(--text-primary);
+    pointer-events: none;
+  }
+}
+
+.pedal_level {
+  height: 7px;
+  margin: 0.5rem 0 0.6rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(var(--text-primary-rgb), 0.14);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--pedal);
+  }
+}
+
+.pedal_presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+
+  button {
+    display: grid;
+    place-items: center;
+    height: 2.25rem;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: rgba(var(--text-primary-rgb), 0.06);
     color: var(--text-primary);
-    margin: 0;
-    flex: 1;
-    cursor: default;
+    cursor: pointer;
+
+    &:hover:enabled {
+      background: rgba(var(--text-primary-rgb), 0.13);
+    }
+
+    &:disabled {
+      cursor: default;
+
+      &[aria-pressed="false"] {
+        opacity: 0.4;
+      }
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--pedal);
+      background: color-mix(in srgb, var(--pedal) 14%, transparent);
+      color: var(--pedal);
+    }
   }
-  .live_pct {
-    font-size: var(--font-s);
-    font-weight: 700;
+
+  svg {
+    width: 30px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+}
+
+.pedal_deadzone {
+  --accent: var(--pedal);
+  display: grid;
+  grid-template-columns: 6.2rem 1fr 2.2rem;
+  align-items: center;
+  gap: 0.6rem;
+  height: 1.9rem;
+  font-size: var(--font-s);
+
+  output {
+    font-weight: 600;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
 }
 
-.card_header_actions {
-  display: flex;
-  gap: 2px;
-}
-
-.pedal_name_input {
-  flex: 1;
-  font-size: var(--font-m);
-  font-weight: 700;
-  color: var(--text-primary);
-  background: var(--bg-primary);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-s);
-  padding: 1px 5px;
-  outline: none;
-}
-
-// ─── Preset bar ───────────────────────────────────────
-.preset_bar_label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
-  opacity: 0.65;
-}
-
-.preset_bar {
-  display: flex;
-  gap: 3px;
-  .preset_btn {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3px 1px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-s);
-    cursor: pointer;
-    color: var(--text-secondary);
-    transition: all 0.13s;
-    svg {
-      width: 26px;
-      height: 18px;
-      display: block;
-    }
-    &:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    &.active {
-      background: rgba(var(--accent-rgb), 0.09);
-    }
-  }
-}
-
-// ─── Curve Editor ─────────────────────────────────────
-.curve_editor_wrap {
-  position: relative;
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-.curve_editor_svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  cursor: crosshair;
-  touch-action: none;
-}
-.curve_live_bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(255, 255, 255, 0.45);
-  pointer-events: none;
-  z-index: 2;
-  transform: translateX(-50%);
-  transition: left 0.05s linear;
-}
-.curve_axis_x {
-  display: flex;
-  justify-content: space-between;
-  padding: 1px 4px 2px;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  opacity: 0.55;
-  background: var(--card-bg);
-}
-
-// ─── Live bar ─────────────────────────────────────────
-.input_bar_track {
-  height: 5px;
-  background: var(--bg-primary);
-  border-radius: 3px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-.input_bar_fill {
-  height: 100%;
-  border-radius: 3px;
-  transition: width 0.04s linear;
-  min-width: 0;
-}
-
-// ─── Bottom Grid (reverse + DZ + calibrate compacted) ─
-.card_bottom_grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  border-top: 1px solid var(--border);
-  padding-top: 0.4rem;
-  margin-top: 0.1rem;
-}
-
-// ─── Deadzones ────────────────────────────────────────
-.dz_compact {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.dz_row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.dz_label {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  width: 3.4rem;
-  flex-shrink: 0;
-}
-.dz_val {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  width: 2.2rem;
-  text-align: right;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-// ─── Calibrate ────────────────────────────────────────
-.calibrate_row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.cal_debug_row {
-  font-size: 0.75rem;
-  opacity: 0.45;
-  font-variant-numeric: tabular-nums;
-}
-
-// ─── Calibration Modal ────────────────────────────────
-.cal_modal_overlay {
+// ─── More ─────────────────────────────────────────────
+.pedals_menu {
   position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-}
-.cal_modal {
-  background: var(--card-bg);
-  border: 1px solid var(--border);
+  inset: auto;
+  width: 17rem;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid rgba(var(--text-primary-rgb), 0.28);
   border-radius: var(--radius-l);
-  padding: 1.3rem;
-  min-width: 360px;
-  max-width: 440px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-}
-.cal_modal_header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  h2 {
-    font-size: 1rem;
-    font-weight: 700;
-    margin: 0;
-    color: var(--text-primary);
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: var(--font-m);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4);
+
+  span {
+    display: block;
+    padding: 0.2rem 0.5rem 0.4rem;
+    color: var(--text-secondary);
+    font-size: var(--font-s);
+  }
+
+  .select_comp {
+    width: 100%;
+    margin-bottom: 0.4rem;
+  }
+
+  > button {
+    display: block;
+    width: 100%;
+    padding: 0.5rem;
+    border: none;
+    border-radius: var(--radius-s);
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:enabled {
+      background: rgba(var(--text-primary-rgb), 0.1);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
   }
 }
-.cal_modal_desc {
-  font-size: var(--font-s);
-  color: var(--text-secondary);
-  line-height: 1.5;
-  margin: 0;
-}
-.cal_stats {
-  display: flex;
-  gap: 0.75rem;
-  .cal_stat {
-    flex: 1;
+
+// ─── Setup ────────────────────────────────────────────
+.pedals_setup {
+  .pedals_bar p {
+    min-height: 1.6rem;
+    font-size: 1rem;
+  }
+
+  .pedal_card {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-s);
-    padding: 0.4rem 0.6rem;
-    span {
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+    align-items: center;
+    gap: 0.6rem;
+
+    &.current {
+      box-shadow: 0 0 0 3px var(--pedal);
     }
-    strong {
-      font-size: var(--font-m);
-      font-weight: 700;
-      color: var(--text-primary);
-      font-variant-numeric: tabular-nums;
+
+    &.waiting {
+      opacity: 0.5;
+    }
+
+    > header {
+      width: 100%;
+      margin: 0;
+    }
+
+    > footer {
+      width: 100%;
+      min-height: 2.25rem;
+      margin: 0;
+      gap: 0.5rem;
+
+      .button_comp {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 0.4rem;
+      }
     }
   }
 }
-.cal_modal_btns {
+
+.pedals_devices {
   display: flex;
-  gap: 0.4rem;
-}
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 
-.pedals_note {
-  margin: 0.5rem 0;
-  font-size: var(--font-s);
-  color: var(--text-secondary);
-}
+  button {
+    max-width: 15rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid rgba(var(--text-primary-rgb), 0.28);
+    border-radius: 12px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
 
-.bar_spacer {
-  flex: 1;
-}
+    &:hover {
+      background: rgba(var(--text-primary-rgb), 0.09);
+    }
 
-.debug_record_btn.recording {
-  --tint: #ef4444;
-  border-color: #ef4444;
-}
+    &[aria-pressed="true"] {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+  }
 
-.record_dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ef4444;
-}
+  b {
+    display: block;
+    overflow: hidden;
+    font-size: var(--font-m);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.cal_range {
-  position: relative;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: rgba(var(--text-primary-rgb), 0.15);
-
-  > div {
-    position: absolute;
-    height: 100%;
+  small {
+    color: var(--text-secondary);
+    font-size: var(--font-s);
   }
 }
 
-.cal_modal_btns .button_comp {
-  flex: 1;
+.pedal_drawing {
+  width: 13rem;
+  max-width: 100%;
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  .faint {
+    opacity: 0.5;
+  }
+
+  .thin {
+    stroke-width: 3;
+  }
+
+  .coil {
+    stroke: var(--pedal);
+    stroke-width: 3;
+  }
+
+  .cylinder {
+    stroke: color-mix(in srgb, var(--text-primary) 55%, var(--card-bg));
+    stroke-width: 15;
+    stroke-linecap: butt;
+  }
+
+  .lever {
+    stroke-width: 6;
+  }
+
+  .plate {
+    fill: var(--pedal);
+    stroke: none;
+  }
+
+  .joint,
+  .hinge {
+    fill: var(--card-bg);
+  }
+
+  .joint {
+    stroke-width: 3;
+  }
+}
+
+.pedal_span {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(var(--text-primary-rgb), 0.14);
+
+  i,
+  u {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+
+  i {
+    border-radius: 6px;
+    background: var(--pedal);
+  }
+
+  u {
+    width: 3px;
+    margin-left: -1.5px;
+    background: var(--text-primary);
+  }
+}
+
+.pedal_limits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+
+  span {
+    color: var(--text-secondary);
+    font-size: var(--font-s);
+    line-height: 1.3;
+
+    &:last-child {
+      text-align: right;
+    }
+  }
+
+  strong {
+    display: block;
+    color: var(--text-primary);
+    font-size: 1.5rem;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  em {
+    padding: 0.1rem 0.6rem;
+    border-radius: 1rem;
+    background: rgba(var(--text-primary-rgb), 0.1);
+    font-size: var(--font-s);
+    font-style: normal;
+  }
+}
+
+.pedals_setup_footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: auto;
 }

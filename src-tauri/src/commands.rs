@@ -9,10 +9,14 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+use crate::diagnostics::{self, Crash};
 use crate::games::GameWatcher;
 use crate::pedals::plugin::PedalConfig;
+use crate::pedals::scan::Choices;
 use crate::pedals::{self, Pedals};
+use crate::report::{self, Report};
 use crate::storage;
+use crate::updater::{self, Asset, Release};
 use crate::wheel::protocol::{Command, SettingWrite};
 use crate::wheel::{Snapshot, Wheel};
 use crate::AppState;
@@ -60,6 +64,16 @@ pub fn pedals_set_config(pedals: State<Pedals>, config: PedalConfig, save: bool)
 #[tauri::command(async)]
 pub fn pedals_select(pedals: State<Pedals>, id: String) -> Result<()> {
     pedals.select(id)
+}
+
+#[tauri::command(async)]
+pub fn pedals_scan(pedals: State<Pedals>, on: bool, definition: Option<String>) -> Result<()> {
+    pedals.scan(on, definition)
+}
+
+#[tauri::command(async)]
+pub fn pedals_use_found(pedals: State<Pedals>, device: String, choices: Choices) -> Result<()> {
+    pedals.use_found(device, choices)
 }
 
 #[tauri::command(async)]
@@ -149,6 +163,11 @@ pub fn set_app_settings(
         .map_err(|e| e.to_string())?;
     }
     storage::write(&state.data_dir.join("settings.json"), &settings)?;
+    log::info!(
+        "app settings: tray {}, start with Windows {}",
+        settings.minimize_to_tray,
+        settings.start_with_system
+    );
     *state.settings.lock().map_err(|e| e.to_string())? = settings;
     Ok(())
 }
@@ -174,6 +193,7 @@ pub fn set_recenter_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()>
     let Some(hotkey) = hotkey else {
         return Ok(());
     };
+    log::info!("recenter hotkey: {hotkey}");
     shortcuts
         .on_shortcut(
             normalize_hotkey(&hotkey).as_str(),
@@ -183,6 +203,7 @@ pub fn set_recenter_hotkey(app: AppHandle, hotkey: Option<String>) -> Result<()>
                 }
                 // Runs on the UI thread, so do not wait for the device here.
                 let app = app.clone();
+                log::info!("recenter hotkey pressed");
                 std::thread::spawn(move || {
                     let error = app.state::<Wheel>().command(Command::ResetCenter).err();
                     let _ = app.emit("wheel:recentered", error);
@@ -213,6 +234,171 @@ pub fn pick_executable(app: AppHandle) -> Option<String> {
 #[tauri::command(async)]
 pub fn export_json(app: AppHandle, name: String, content: String) -> Result<Option<String>> {
     save_with_dialog(&app, &name, "json", &content)
+}
+
+// ── Diagnostics ──────────────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    version: String,
+    just_updated: bool,
+}
+
+#[tauri::command]
+pub fn app_info(app: AppHandle, state: State<AppState>) -> AppInfo {
+    AppInfo {
+        version: app.package_info().version.to_string(),
+        just_updated: state.just_updated,
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AppFolder {
+    Data,
+    Logs,
+}
+
+/// Opens the folder with the settings or the logs in Explorer.
+#[tauri::command(async)]
+pub fn open_app_folder(app: AppHandle, state: State<AppState>, folder: AppFolder) -> Result<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = match folder {
+        AppFolder::Data => state.data_dir.clone(),
+        AppFolder::Logs => app.path().app_log_dir().map_err(|e| e.to_string())?,
+    };
+    fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Errors of the UI go into the same log as those of the backend.
+#[tauri::command]
+pub fn log_ui(level: String, message: String) {
+    diagnostics::log_ui(&level, &message);
+}
+
+/// A crash of an earlier run that was neither reported nor dismissed.
+#[tauri::command(async)]
+pub fn crash_pending(state: State<AppState>) -> Option<Crash> {
+    diagnostics::pending_crash(&state.data_dir)
+}
+
+#[tauri::command(async)]
+pub fn crash_dismiss(state: State<AppState>) {
+    diagnostics::dismiss_crash(&state.data_dir);
+}
+
+#[tauri::command(async)]
+pub fn report_build(app: AppHandle, message: String, contact: String, context: Value) -> Report {
+    report::build(&app, &message, &contact, &context)
+}
+
+/// Sends a report with the message of the user, and the diagnostics if
+/// `attach`. A crash that was waiting to be reported counts as reported.
+#[tauri::command(async)]
+pub fn report_send(
+    app: AppHandle,
+    state: State<AppState>,
+    message: String,
+    contact: String,
+    context: Value,
+    attach: bool,
+) -> Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LAST_SENT: AtomicU64 = AtomicU64::new(0);
+    let now = diagnostics::now_secs();
+    if now.saturating_sub(LAST_SENT.load(Ordering::Relaxed)) < 20 {
+        return Err("A report was just sent. Please wait a moment".into());
+    }
+    let crash = diagnostics::pending_crash(&state.data_dir).is_some();
+    let built = attach.then(|| report::build(&app, &message, &contact, &context));
+    let version = app.package_info().version.to_string();
+    let embed = report::embed(built.as_ref(), &message, &contact, crash, &version);
+    report::send(built.as_ref(), embed)?;
+    LAST_SENT.store(now, Ordering::Relaxed);
+    log::info!("report sent");
+    if crash {
+        diagnostics::dismiss_crash(&state.data_dir);
+    }
+    Ok(())
+}
+
+// ── Updates ──────────────────────────────────────────────────────────────────
+
+#[tauri::command(async)]
+pub fn update_check(app: AppHandle, prereleases: bool) -> Result<Release> {
+    // Stable channel: releases only. Preview channel: pre-releases too. A
+    // preview version on the stable channel waits for the next release, since
+    // nothing is ever downgraded.
+    let current = app.package_info().version.to_string();
+    let channel = if prereleases { "preview" } else { "stable" };
+    match updater::check(&current, prereleases) {
+        Ok(release) => {
+            log::info!(
+                "update check ({channel}): newest {}, {}",
+                release.version,
+                if release.newer {
+                    "newer than this one"
+                } else {
+                    "nothing new"
+                }
+            );
+            Ok(release)
+        }
+        Err(e) => {
+            log::warn!("update check ({channel}) failed: {e}");
+            Err(e)
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct Progress {
+    received: u64,
+    total: u64,
+}
+
+/// Downloads and installs `asset`, starts the new version and quits. Returns
+/// only if something went wrong.
+#[tauri::command(async)]
+pub fn update_install(app: AppHandle, asset: Asset) -> Result<()> {
+    let install = updater::install_dir()?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_name = exe
+        .file_name()
+        .ok_or("The program name is unknown")?
+        .to_string_lossy()
+        .into_owned();
+    let staging = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("updates");
+    log::info!("downloading update {}", asset.name);
+    let result = (|| {
+        let zip = updater::download(&asset, &staging, |received, total| {
+            let _ = app.emit("update:progress", Progress { received, total });
+        })?;
+        let _ = app.emit("update:installing", ());
+        let unpacked = updater::unpack(&zip, &staging.join("files"))?;
+        updater::swap(&unpacked, &install, &exe_name)?;
+        updater::restart(&install, &exe_name)
+    })();
+    match result {
+        Ok(()) => {
+            log::info!("update installed, restarting");
+            app.exit(0);
+            Ok(())
+        }
+        Err(e) => {
+            log::error!("update failed: {e}");
+            let _ = fs::remove_dir_all(&staging);
+            Err(e)
+        }
+    }
 }
 
 fn save_with_dialog(

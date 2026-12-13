@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export interface GamepadState {
   index: number;
@@ -36,27 +36,45 @@ export function gamepadsDiffer(a: GamepadState[], b: GamepadState[]): boolean {
   );
 }
 
+/** One polling loop for all components, running only while it is needed. */
+const listeners = new Set<() => void>();
+let latest: GamepadState[] = [];
+let frame = 0;
+
+const poll = () => {
+  const next = read();
+  if (gamepadsDiffer(next, latest)) {
+    latest = next;
+    listeners.forEach((listener) => listener());
+  }
+  // Without a controller there is nothing to ask for until one connects.
+  frame =
+    listeners.size > 0 && next.length > 0 ? requestAnimationFrame(poll) : 0;
+};
+
+const startPolling = () => {
+  if (!frame && listeners.size > 0) frame = requestAnimationFrame(poll);
+};
+
+if (typeof window !== "undefined")
+  window.addEventListener("gamepadconnected", startPolling);
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  // Polls at least once: controllers may be known already.
+  startPolling();
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  };
+};
+
 /** Live state of all game controllers known to the browser engine. */
-export function useGamepads(): GamepadState[] {
-  const [gamepads, setGamepads] = useState<GamepadState[]>([]);
-
-  useEffect(() => {
-    let last: GamepadState[] = [];
-    let frame = 0;
-    const update = () => {
-      const next = read();
-      if (gamepadsDiffer(next, last)) {
-        last = next;
-        setGamepads(next);
-      }
-      frame = requestAnimationFrame(update);
-    };
-    frame = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  return gamepads;
-}
+export const useGamepads = (): GamepadState[] =>
+  useSyncExternalStore(subscribe, () => latest);
 
 /** The joystick interface of the FFBeast wheel (045b:59d7). */
 export const findWheelPad = (pads: GamepadState[]) =>

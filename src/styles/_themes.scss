@@ -78,10 +78,6 @@ $accent-sage-rgb: 77, 124, 111;
   --status-tweak: #e3b341;
   --status-issue: #f08c3a;
   --status-bad: #ef5350;
-
-  /* Pedals */
-  --pedal-grid: rgba(148, 163, 184, 0.09);
-  --pedal-chart-bg: rgba(15, 23, 42, 0.7);
 }
 /* =========================================================
    DARK VARIANTS (ACCENT ONLY)
@@ -156,10 +152,6 @@ $accent-sage-rgb: 77, 124, 111;
   --text-primary-rgb: 255, 255, 255;
   --text-secondary: #999999;
   --card-bg: #0c0c0c;
-
-  /* Pedals */
-  --pedal-grid: rgba(255, 255, 255, 0.05);
-  --pedal-chart-bg: rgba(5, 5, 5, 0.7);
 }
 
 [data-theme="oled-blue"] {
@@ -186,10 +178,6 @@ $accent-sage-rgb: 77, 124, 111;
   --text-primary-rgb: 17, 17, 17;
   --text-secondary: #{$light-text-secondary};
   --card-bg: #{$light-bg-primary};
-
-  /* Pedals */
-  --pedal-grid: rgba(100, 116, 139, 0.15);
-  --pedal-chart-bg: rgba(248, 250, 252, 0.7);
 }
 
 [data-theme^="light"] {
@@ -217,9 +205,6 @@ $accent-sage-rgb: 77, 124, 111;
   --text-primary-rgb: 31, 41, 55;
   --text-secondary: #5f6673;
   --card-bg: #fdf6ee;
-
-  --pedal-grid: rgba(77, 124, 111, 0.1);
-  --pedal-chart-bg: rgba(255, 255, 255, 0.5);
 }
 
 /* =========================================================

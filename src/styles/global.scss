@@ -147,4 +147,9 @@ select {
   .button_comp {
     align-self: center;
   }
+
+  .app_error_actions {
+    display: flex;
+    gap: 0.5rem;
+  }
 }

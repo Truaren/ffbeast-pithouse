@@ -33,7 +33,19 @@ pub struct Telemetry {
     pub clutch: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+/// Exact place of an axis in a report, from the description of the device.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Field {
+    /// First bit of the report that belongs to the axis, counting the report ID.
+    pub bit: usize,
+    pub bits: u32,
+    pub signed: bool,
+    /// The report that contains it, if the device has several.
+    pub report_id: Option<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Axis {
     /// Position of the value in the input report, counting the report ID.
@@ -46,9 +58,29 @@ pub struct Axis {
     /// The raw value falls when the pedal is pressed.
     #[serde(default)]
     pub inverted: bool,
+    /// Replaces `offset` and `bytes` for axes found by the setup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<Field>,
 }
 
 impl Axis {
+    pub fn from_field(field: Field, min: i32, max: i32) -> Self {
+        Self {
+            offset: 0,
+            bytes: 0,
+            min,
+            max,
+            inverted: false,
+            field: Some(field),
+        }
+    }
+
+    /// `None` if this report does not contain the axis. Only for axes with a
+    /// [`Field`]; others depend on the layout in their definition.
+    pub fn read(&self, report: &[u8]) -> Option<i32> {
+        self.field.as_ref()?.read(report)
+    }
+
     fn raw(&self, report: &[u8], shift: isize) -> i32 {
         let Some(at) = self.offset.checked_add_signed(shift) else {
             return 0;
@@ -70,6 +102,32 @@ impl Axis {
         } else {
             r
         }
+    }
+}
+
+impl Field {
+    fn read(&self, report: &[u8]) -> Option<i32> {
+        if self.report_id.is_some() && report.first().copied() != self.report_id {
+            return None;
+        }
+        if !(1..=32).contains(&self.bits) {
+            return None;
+        }
+        let end = self.bit.checked_add(self.bits as usize)?;
+        let bytes = report.get(self.bit / 8..end.div_ceil(8))?;
+        // At most 32 bits that start inside a byte, so 5 bytes
+        let all = bytes
+            .iter()
+            .rev()
+            .fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
+        let value = (all >> (self.bit % 8)) & ((1u64 << self.bits) - 1);
+        let sign = 1u64 << (self.bits - 1);
+        let value = if self.signed && value & sign != 0 {
+            value as i64 - (1i64 << self.bits)
+        } else {
+            value as i64
+        };
+        i32::try_from(value).ok()
     }
 }
 
@@ -201,12 +259,57 @@ pub struct Plugin {
     /// Absent if the pedals cannot store a calibration; the app then keeps it.
     #[serde(default)]
     pub device_config: Option<DeviceConfig>,
+    /// Which part of the device the setup found.
+    #[serde(skip)]
+    pub place: Option<Place>,
+}
+
+/// One USB device can show up as several controllers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    /// Changes when the device is plugged into another port.
+    pub path: String,
+    pub usage_page: u16,
+    pub usage: u16,
+}
+
+/// Pedals that the user set up without a definition. Kept in `pedals.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub name: String,
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub place: Place,
+    pub throttle: Option<Axis>,
+    pub brake: Option<Axis>,
+    pub clutch: Option<Axis>,
+}
+
+impl Found {
+    pub fn plugin(&self) -> Plugin {
+        Plugin {
+            name: self.name.clone(),
+            vendor_id: self.vendor_id,
+            product_id: self.product_id,
+            numbered_reports: None,
+            throttle: self.throttle.clone(),
+            brake: self.brake.clone(),
+            clutch: self.clutch.clone(),
+            device_config: None,
+            place: Some(self.place.clone()),
+        }
+    }
 }
 
 impl Plugin {
     pub fn parse(json: &str) -> Result<Self, String> {
         let p: Plugin = serde_json::from_str(json).map_err(|e| e.to_string())?;
         for axis in [&p.throttle, &p.brake, &p.clutch].into_iter().flatten() {
+            if axis.field.is_some() {
+                return Err("\"field\" cannot be used in a definition".into());
+            }
             if !(1..=3).contains(&axis.bytes) {
                 return Err("\"bytes\" must be 1, 2 or 3".into());
             }
@@ -241,19 +344,27 @@ impl Plugin {
         }
     }
 
-    pub fn raw(&self, report: &[u8]) -> RawAxes {
+    /// Updates the axes that the report contains.
+    pub fn update(&self, axes: &mut RawAxes, report: &[u8]) {
         let shift = match &self.numbered_reports {
             Some(n) if report.len() < n.min_length || report.first() != Some(&n.id) => {
                 n.shift_otherwise
             }
             _ => 0,
         };
-        let read = |a: &Option<Axis>| a.as_ref().map_or(0, |a| a.raw(report, shift));
-        RawAxes {
-            throttle: read(&self.throttle),
-            brake: read(&self.brake),
-            clutch: read(&self.clutch),
-        }
+        let read = |a: &Option<Axis>, value: &mut i32| {
+            let Some(a) = a else {
+                return;
+            };
+            if a.field.is_none() {
+                *value = a.raw(report, shift);
+            } else if let Some(v) = a.read(report) {
+                *value = v;
+            }
+        };
+        read(&self.throttle, &mut axes.throttle);
+        read(&self.brake, &mut axes.brake);
+        read(&self.clutch, &mut axes.clutch);
     }
 
     /// Pedal travel, 0 to 1. Pedals with their own calibration already report
@@ -301,6 +412,14 @@ pub fn load_all(dirs: &[&Path]) -> BTreeMap<String, Plugin> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Plugin {
+        fn raw(&self, report: &[u8]) -> RawAxes {
+            let mut axes = RawAxes::default();
+            self.update(&mut axes, report);
+            axes
+        }
+    }
 
     fn bundled() -> BTreeMap<String, Plugin> {
         load_all(&[&Path::new(env!("CARGO_MANIFEST_DIR")).join("../pedals")])

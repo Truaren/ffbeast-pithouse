@@ -1,0 +1,91 @@
+name: Release
+
+# Two channels, one branch each:
+#   preview  tags like v5.0.0-beta.1, from the `preview` branch -> pre-release
+#   stable   tags like v5.0.0,        from the `stable` branch  -> latest release
+# The app updates from the stable channel, or from both with "Get test versions".
+# The release is created as a draft with the notes from CHANGELOG.md; publishing
+# it stays a manual step.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check tag, version and branch
+        id: channel
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $tag) { throw "Tag $tag does not match package.json version $version" }
+          $preview = $tag.Contains("-")
+          $branch = if ($preview) { "preview" } else { "stable" }
+          git merge-base --is-ancestor HEAD "origin/$branch"
+          if ($LASTEXITCODE -ne 0) { throw "Tag $tag must point to a commit on the $branch branch" }
+          "prerelease=$($preview.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+          # Notes: the section of CHANGELOG.md for this version without its suffix.
+          $base = $version.Split("-")[0]
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## $([regex]::Escape($base))\b" | Select-Object -First 1).LineNumber
+          if (-not $start) { throw "CHANGELOG.md has no section for $base" }
+          $notes = @()
+          foreach ($line in $lines[$start..($lines.Count - 1)]) {
+            if ($line -match "^## ") { break }
+            $notes += $line
+          }
+          $notes -join "`n" | Out-File -Encoding utf8 release-notes.md
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Build installer
+        run: npm run app:build
+
+      - name: Build zip
+        run: npm run app:zip
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ steps.channel.outputs.prerelease }}
+          make_latest: ${{ steps.channel.outputs.prerelease == 'false' }}
+          body_path: release-notes.md
+          files: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/zip/*.zip

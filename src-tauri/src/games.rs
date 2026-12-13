@@ -46,6 +46,10 @@ impl GameWatcher {
                         }
                     };
                     if found != current {
+                        match &found {
+                            Some(game) => log::info!("game started: {game}"),
+                            None => log::info!("game closed"),
+                        }
                         current.clone_from(&found);
                         emit(found);
                     }

@@ -16,6 +16,23 @@
     line-height: 1.25;
     color: var(--text-primary);
 
+    .get_pro {
+      margin-left: 0.4rem;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      font-size: var(--font-s);
+      font-weight: 600;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
+
     // Quieter than the name of the setting
     .badge {
       border-color: rgba(var(--text-primary-rgb), 0.35);

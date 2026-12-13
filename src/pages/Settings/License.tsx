@@ -9,6 +9,7 @@ import { formatSerialKey } from "@/utils";
 import { Group, Row } from "./Row";
 
 const KEY_LENGTH = 26;
+const SHOP_URL = "https://ffbeast.github.io/docs/en/shop_wheel_license.html";
 
 export const License = () => {
   const isPro = useAppPreferencesStore((s) => s.preferences.isPro);
@@ -50,6 +51,20 @@ export const License = () => {
           </small>
         </span>
       </div>
+      {!isPro && (
+        <Row
+          title="Get a PRO key"
+          note={`${
+            deviceId
+              ? "Made for your Device ID below, which you enter at checkout."
+              : "Made for the Device ID of your wheel; connect it to see the ID."
+          } Test your wiring first: a key is not replaced if the controller burns.`}
+        >
+          <Button size="sm" onClick={() => void native.openUrl(SHOP_URL)}>
+            Get a PRO key
+          </Button>
+        </Row>
+      )}
       {!isPro && (
         <form
           className="settings_row"

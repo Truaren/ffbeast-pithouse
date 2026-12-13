@@ -7,6 +7,7 @@ import {
   RangeInput,
 } from "@components/ui";
 import { useId, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useAppPreferencesStore } from "@/stores";
 
@@ -42,6 +43,7 @@ export const Slider = ({
   const [draft, setDraft] = useState<string | null>(null);
   const isLocked = useAppPreferencesStore((s) => isPro && !s.preferences.isPro);
   const id = useId();
+  const navigate = useNavigate();
 
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
   const shown = dragged ?? clamp(value);
@@ -83,6 +85,17 @@ export const Slider = ({
         <span className="option_label">
           {label}
           {isPro && <i className="badge pro">PRO</i>}
+          {isLocked && (
+            <button
+              type="button"
+              className="get_pro"
+              onClick={() =>
+                void navigate("/settings", { state: { tab: "license" } })
+              }
+            >
+              Get PRO →
+            </button>
+          )}
         </span>
         <div className="value_controls">
           <Button

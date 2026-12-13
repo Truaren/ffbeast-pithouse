@@ -1,12 +1,16 @@
 mod commands;
+mod diagnostics;
 mod games;
 mod hid;
 mod pedals;
+mod report;
 mod storage;
+mod updater;
 mod wheel;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -25,9 +29,25 @@ pub struct AppState {
     data_dir: PathBuf,
     settings: Mutex<AppSettings>,
     save_lock: Mutex<()>,
+    /// Started by the updater of the previous version.
+    just_updated: bool,
+}
+
+/// The process ID of the version that started this one after an update.
+fn updated_from() -> Option<u32> {
+    let args: Vec<String> = std::env::args().collect();
+    let at = args.iter().position(|a| a == updater::UPDATED_FROM_ARG)?;
+    args.get(at + 1)?.parse().ok()
 }
 
 pub fn run() {
+    let started = Instant::now();
+    // The old version still runs for a moment. It must be gone before the
+    // single instance check, or this one would hand over to it and quit.
+    let just_updated = updated_from().is_some_and(|pid| {
+        updater::wait_for_exit(pid, Duration::from_secs(20));
+        true
+    });
     let mut builder = tauri::Builder::default();
     // A debug build with its own data can run next to the installed app.
     if test_data_dir().is_none() {
@@ -39,6 +59,14 @@ pub fn run() {
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
+                // The window libraries report harmless things all the time.
+                .level_for("tao", log::LevelFilter::Error)
+                .level_for("wry", log::LevelFilter::Warn)
+                .level_for("ureq", log::LevelFilter::Warn)
+                .level_for("rustls", log::LevelFilter::Warn)
+                // The default is 40 KB, too little to find a problem afterwards.
+                .max_file_size(1_000_000)
+                .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(3))
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
@@ -48,8 +76,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
-            setup(app.handle())?;
+        .setup(move |app| {
+            app.manage(report::Started(started));
+            setup(app.handle(), just_updated)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -73,6 +102,8 @@ pub fn run() {
             commands::pedals_status,
             commands::pedals_set_config,
             commands::pedals_select,
+            commands::pedals_scan,
+            commands::pedals_use_found,
             commands::pedals_start_recording,
             commands::pedals_stop_recording,
             commands::pedals_readme,
@@ -84,6 +115,15 @@ pub fn run() {
             commands::watch_games,
             commands::pick_executable,
             commands::export_json,
+            commands::app_info,
+            commands::open_app_folder,
+            commands::log_ui,
+            commands::crash_pending,
+            commands::crash_dismiss,
+            commands::report_build,
+            commands::report_send,
+            commands::update_check,
+            commands::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start FFBeast Pit House");
@@ -98,7 +138,7 @@ fn test_data_dir() -> Option<PathBuf> {
     }
 }
 
-fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+fn setup(app: &AppHandle, just_updated: bool) -> Result<(), Box<dyn std::error::Error>> {
     let test_dir = test_data_dir();
     let data_dir = match test_dir.clone() {
         Some(dir) => dir,
@@ -108,8 +148,26 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             dir
         }
     };
+    let version = app.package_info().version.to_string();
+    diagnostics::install_panic_hook(&data_dir, &version);
+    log::info!("{}", diagnostics::system_line(&version));
+    if just_updated {
+        log::info!("started after an update");
+    }
+    let local_dir = app.path().app_local_data_dir()?;
+    std::thread::spawn(move || {
+        diagnostics::prune_webview_dumps(&local_dir);
+        let staging = local_dir.join("updates");
+        match updater::install_dir() {
+            Ok(install) if just_updated => updater::clean_up(&install, &staging),
+            _ => {
+                let _ = std::fs::remove_dir_all(staging);
+            }
+        }
+    });
     let settings: AppSettings = storage::read(&data_dir.join("settings.json")).unwrap_or_default();
-    let start_hidden = settings.minimize_to_tray && std::env::args().any(|a| a == HIDDEN_ARG);
+    let start_hidden =
+        settings.minimize_to_tray && !just_updated && std::env::args().any(|a| a == HIDDEN_ARG);
     let disable_gpu = storage::read::<Value>(&data_dir.join("preferences.json"))
         .and_then(|p| {
             p.pointer("/performance/disableHardwareAcceleration")?
@@ -121,6 +179,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         data_dir: data_dir.clone(),
         settings: Mutex::new(settings),
         save_lock: Mutex::new(()),
+        just_updated,
     });
     spawn_services(app, &data_dir)?;
     create_tray(app)?;
@@ -170,6 +229,7 @@ fn spawn_services(
                 PedalEvent::Connected => handle.emit("pedals:connected", ()),
                 PedalEvent::Disconnected => handle.emit("pedals:disconnected", ()),
                 PedalEvent::Live(data) => handle.emit("pedals:live", data),
+                PedalEvent::Scan(devices) => handle.emit("pedals:scan", devices),
             };
         },
     ));
@@ -188,7 +248,7 @@ fn openers() -> (wheel::Opener, pedals::Opener) {
         log::warn!("using simulated devices");
         return (wheel::simulator::opener(), pedals::simulator::opener());
     }
-    (wheel::hid_opener(), pedals::hid_opener())
+    (wheel::hid_opener(), pedals::usb::opener())
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {

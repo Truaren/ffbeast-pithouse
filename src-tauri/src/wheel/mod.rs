@@ -5,6 +5,7 @@ pub mod protocol;
 #[cfg(any(test, debug_assertions))]
 pub mod simulator;
 
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -44,6 +45,17 @@ enum Job {
 
 type Reply = Result<Option<Snapshot>, String>;
 
+impl Job {
+    fn name(&self) -> &'static str {
+        match self {
+            Job::Snapshot => "snapshot",
+            Job::Settings(_) => "settings write",
+            Job::Command(_) => "command",
+            Job::Activate(_) => "activation",
+        }
+    }
+}
+
 struct Request {
     job: Job,
     reply: Sender<Reply>,
@@ -67,12 +79,20 @@ impl Wheel {
     }
 
     fn request(&self, job: Job) -> Reply {
+        let what = job.name();
         let (reply, rx) = mpsc::channel();
-        self.tx
-            .send(Request { job, reply })
-            .map_err(|_| "Wheel service has stopped".to_string())?;
-        rx.recv_timeout(REPLY_TIMEOUT)
-            .map_err(|_| "The wheel did not respond".to_string())?
+        self.tx.send(Request { job, reply }).map_err(|_| {
+            log::error!("wheel service has stopped ({what})");
+            "Wheel service has stopped".to_string()
+        })?;
+        let result = rx.recv_timeout(REPLY_TIMEOUT).map_err(|e| {
+            log::error!("wheel did not answer {what}: {e}");
+            "The wheel did not respond".to_string()
+        })?;
+        if let Err(e) = &result {
+            log::warn!("wheel {what} failed: {e}");
+        }
+        result
     }
 
     /// Reads license and settings from the device; `None` if not connected.
@@ -112,10 +132,17 @@ pub fn hid_opener() -> Opener {
             .find(|d| d.usage_page() == VENDOR_USAGE_PAGE)
             .or_else(|| api.device_list().find(|d| d.interface_number() == 0))
             .map(|d| d.path().to_owned());
+        let found = api
+            .device_list()
+            .find(|d| Some(d.path()) == path.as_deref())
+            .map(|d| (d.usage_page(), d.interface_number()));
         match path {
             None => Ok(None),
             Some(path) => {
                 let dev = api.open_path(&path).map_err(|e| e.to_string())?;
+                if let Some((page, interface)) = found {
+                    log::info!("wheel opened: interface {interface}, usage page {page:#06X}");
+                }
                 Ok(Some(Box::new(dev) as Box<dyn Transport>))
             }
         }
@@ -173,6 +200,7 @@ impl Connection {
                     .iter()
                     .map(|w| encode_setting(*w))
                     .collect::<Result<Vec<_>, _>>()?;
+                log::info!("wheel write: {}", describe_writes(&writes));
                 for (w, report) in writes.iter().zip(&reports) {
                     self.dev.write(report)?;
                     if w.field == FIELD_MOTION_RANGE {
@@ -181,27 +209,54 @@ impl Connection {
                 }
                 Ok(None)
             }
-            Job::Command(cmd) => self.dev.write(&encode_command(cmd)).map(|_| None),
-            Job::Activate(key) => self.dev.write(&encode_activation(&key)?).map(|_| None),
+            Job::Command(cmd) => {
+                log::info!("wheel command: {cmd:?}");
+                self.dev.write(&encode_command(cmd)).map(|_| None)
+            }
+            Job::Activate(key) => {
+                // The key itself stays out of the log.
+                log::info!("wheel activation key sent");
+                self.dev.write(&encode_activation(&key)?).map(|_| None)
+            }
         }
     }
 }
 
 fn service(mut opener: Opener, rx: Receiver<Request>, emit: impl Fn(WheelEvent)) {
     let mut last_error: Option<String> = None;
+    // When the wheel went away, to tell how long a reboot took.
+    let mut gone_since: Option<Instant> = None;
     loop {
-        let opened = match opener() {
+        // A bug must not stop the wheel for the rest of the session: the panic
+        // is logged by the hook, and the service starts over.
+        let opened = panic::catch_unwind(AssertUnwindSafe(|| match opener() {
             Ok(None) => Ok(None),
             Ok(Some(dev)) => Connection::open(dev).map(Some),
             Err(e) => Err(e),
-        };
+        }))
+        .unwrap_or_else(|_| Err("opening the wheel failed unexpectedly".into()));
         match opened {
             Ok(Some((conn, snapshot))) => {
                 last_error = None;
-                log::info!("wheel connected");
+                let back = gone_since
+                    .take()
+                    .map(|t| format!(", back after {:.1} s", t.elapsed().as_secs_f64()))
+                    .unwrap_or_default();
+                log::info!("wheel connected: {}{back}", snapshot.license.describe());
+                log::info!("wheel settings: {}", snapshot.settings.summary());
+                let connected_at = Instant::now();
                 emit(WheelEvent::Connected(Box::new(snapshot)));
-                let keep_running = serve(conn, &rx, &emit);
-                log::info!("wheel disconnected");
+                let keep_running =
+                    panic::catch_unwind(AssertUnwindSafe(|| serve(conn, &rx, &emit)))
+                        .unwrap_or_else(|_| {
+                            log::error!("the wheel service failed and starts over");
+                            true
+                        });
+                log::info!(
+                    "wheel disconnected after {:.0} s",
+                    connected_at.elapsed().as_secs_f64()
+                );
+                gone_since = Some(Instant::now());
                 emit(WheelEvent::Disconnected);
                 if !keep_running {
                     return;
@@ -382,6 +437,49 @@ mod tests {
         ]);
         assert!(result.is_err());
         assert_eq!(wheel.snapshot().unwrap().unwrap().settings, before);
+    }
+
+    /// Panics on the first input report, like a bug in the decoding would.
+    struct Exploding(SimulatedWheel);
+
+    impl Transport for Exploding {
+        fn read(&mut self, _: &mut [u8], _: i32) -> Result<usize, String> {
+            panic!("simulated bug");
+        }
+        fn write(&mut self, data: &[u8]) -> Result<(), String> {
+            self.0.write(data)
+        }
+        fn get_feature(&mut self, buf: &mut [u8]) -> Result<usize, String> {
+            self.0.get_feature(buf)
+        }
+        fn send_feature(&mut self, data: &[u8]) -> Result<(), String> {
+            self.0.send_feature(data)
+        }
+    }
+
+    #[test]
+    fn a_panic_disconnects_and_the_service_goes_on() {
+        let (tx, rx) = mpsc::channel();
+        let mut opened = 0;
+        let wheel = Wheel::spawn(
+            Box::new(move || {
+                opened += 1;
+                Ok(Some(match opened {
+                    1 => Box::new(Exploding(SimulatedWheel::new())) as Box<dyn Transport>,
+                    _ => Box::new(SimulatedWheel::new()),
+                }))
+            }),
+            move |e| {
+                let _ = tx.send(e);
+            },
+        );
+        wait_connected(&rx);
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+            WheelEvent::Disconnected
+        ));
+        wait_connected(&rx);
+        assert!(wheel.snapshot().unwrap().is_some());
     }
 
     #[test]

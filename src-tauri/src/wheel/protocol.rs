@@ -72,6 +72,114 @@ fn field_spec(field: u8) -> Option<(Wire, u8)> {
     })
 }
 
+/// Name of a settings field, for the log.
+pub fn field_name(field: u8) -> &'static str {
+    match field {
+        0 => "DirectXConstantDirection",
+        1 => "DirectXSpringStrength",
+        2 => "DirectXConstantStrength",
+        3 => "DirectXPeriodicStrength",
+        4 => "TotalEffectStrength",
+        5 => "MotionRange",
+        6 => "SoftStopStrength",
+        7 => "SoftStopRange",
+        8 => "StaticDampening",
+        9 => "SoftStopDampening",
+        10 => "DynamicDampening",
+        11 => "ForceEnabled",
+        12 => "DebugTorque",
+        13 => "AmplifierGain",
+        15 => "CalibrationMagnitude",
+        16 => "CalibrationSpeed",
+        17 => "PowerLimit",
+        18 => "BrakingLimit",
+        19 => "PositionSmoothing",
+        20 => "SpeedBufferSize",
+        21 => "EncoderDirection",
+        22 => "ForceDirection",
+        23 => "PolePairs",
+        24 => "EncoderCPR",
+        25 => "PGain",
+        26 => "IGain",
+        27 => "ExtensionMode",
+        28 => "PinMode",
+        29 => "ButtonMode",
+        30 => "SpiMode",
+        31 => "SpiLatchMode",
+        32 => "SpiLatchDelay",
+        33 => "SpiClkPulseLength",
+        34 => "AdcMinDeadZone",
+        35 => "AdcMaxDeadZone",
+        36 => "AdcToButtonLow",
+        37 => "AdcToButtonHigh",
+        38 => "AdcSmoothing",
+        39 => "AdcInvert",
+        41 => "ResetCenterOnZ0",
+        43 => "IntegratedSpringStrength",
+        _ => "Unknown",
+    }
+}
+
+/// `MotionRange=900, PinMode[3]=2`, for the log.
+pub fn describe_writes(writes: &[SettingWrite]) -> String {
+    writes
+        .iter()
+        .map(|w| {
+            let indexed = field_spec(w.field).is_some_and(|(_, len)| len > 1);
+            if indexed {
+                format!("{}[{}]={}", field_name(w.field), w.index, w.value)
+            } else {
+                format!("{}={}", field_name(w.field), w.value)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+impl License {
+    /// `26.1.1 (type 1), PRO, ID 3A1F0C22-...`, for the log.
+    pub fn describe(&self) -> String {
+        let v = &self.firmware_version;
+        format!(
+            "firmware {}.{}.{} (type {}), {}, ID {}",
+            v.major,
+            v.minor,
+            v.patch,
+            v.release_type,
+            if self.is_registered { "PRO" } else { "free" },
+            self.device_id
+                .iter()
+                .map(|p| format!("{p:08X}"))
+                .collect::<Vec<_>>()
+                .join("-")
+        )
+    }
+}
+
+impl DeviceSettings {
+    /// The settings that matter most when something feels wrong.
+    pub fn summary(&self) -> String {
+        let (e, h) = (&self.effects, &self.hardware);
+        format!(
+            "range {}°, effects {}%, power {}%, forces {}, braking {}%, smoothing {}%, \
+             encoder {} CPR dir {}, force dir {}, pole pairs {}, P {} I {}, extension {}",
+            e.motion_range,
+            e.total_effect_strength,
+            h.power_limit,
+            if h.force_enabled == 1 { "on" } else { "off" },
+            h.braking_limit,
+            h.position_smoothing,
+            h.encoder_cpr,
+            h.encoder_direction,
+            h.force_direction,
+            h.pole_pairs,
+            h.proportional_gain,
+            h.integral_gain,
+            self.gpio.extension_mode,
+        )
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct SettingWrite {
     pub field: u8,
@@ -433,6 +541,19 @@ mod tests {
     #[test]
     fn field_types_match_header() {
         for (name, id, ty) in HEADER_FIELDS {
+            let camel: String = name
+                .split('_')
+                .map(|w| w[..1].to_string() + &w[1..].to_lowercase())
+                .collect();
+            let logged = field_name(*id).to_lowercase();
+            assert!(
+                camel
+                    .to_lowercase()
+                    .contains(&logged.replace("dampening", ""))
+                    || camel.to_lowercase().replace("strength", "") == logged,
+                "{name} is logged as {}",
+                field_name(*id)
+            );
             let (wire, _) = field_spec(*id).unwrap_or_else(|| panic!("{name} missing"));
             let expected = match *ty {
                 "i8" => Wire::I8,

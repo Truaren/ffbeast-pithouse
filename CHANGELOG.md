@@ -1,6 +1,9 @@
 # Changelog
 
-## 5.0.0 (unreleased)
+## 5.0.0 (in preview)
+
+Test versions: `v5.0.0-beta.N` on the Preview channel. This section lists
+everything that changed since 4.2.0 and grows with each test version.
 
 The native part of the app is rewritten in Rust (Tauri 2) and replaces Electron.
 
@@ -32,6 +35,10 @@ Windows 10), no wheel connected, connection screen visible.
 Start, memory, CPU and UI requests were measured before the last interface
 changes. A single 10 second sample of the final build showed 15.7% CPU.
 
+The self-updater and reports (HTTPS through the TLS of Windows, zip) made the
+program about 0.8 MB larger: the installer of 5.0.0-beta.1 is 4.9 MB, the
+program 14.2 MB, the release zip 6.2 MB.
+
 Not measured: input latency of a real wheel and real pedals.
 
 ### Breaking changes
@@ -47,6 +54,24 @@ Not measured: input latency of a real wheel and real pedals.
 
 ### Added
 
+- Updates install themselves. "Update now" downloads the zip of the new release
+  from GitHub with a progress bar, checks its size and checksum, replaces the
+  program files and starts the new version. If anything fails, the old version
+  stays as it was. Profiles and settings are not touched.
+- "Later" in the update window no longer forgets the update: Settings → General
+  shows an "Update" button. Release notes are shown formatted.
+- "Send report" (Settings → Report a problem) sends a message to the developer
+  with a file that describes the system, the wheel and pedal settings, the game
+  controllers, the state of the app and the recent log. "Show what is sent"
+  shows the file first; the user folder in it is replaced by `~`.
+- After a crash, the next start offers to send a report about it. A page that
+  crashes has a "Send report" button too.
+- Buttons that open the log folder and the folder with profiles and settings.
+- A zip of every release that works without installing, and that updates use.
+- Two update channels, chosen in Settings → General → Update channel: Stable
+  gets finished releases only, Preview also gets versions that are not released
+  yet. The update window says when a version comes from Preview. Nothing is
+  ever downgraded: on Stable, a preview version waits for the next release.
 - "Continue without wheel" on the connection screen. Before, it existed in
   development builds only.
 - The wheel connects and reconnects on its own, without a Connect button.
@@ -82,6 +107,12 @@ Not measured: input latency of a real wheel and real pedals.
   fits into the window. Themes are shown as small pictures of the app, and the
   sidebar pages are reordered by dragging.
 - The device ID can be copied with a button.
+- "Get a PRO key" on the License page opens the shop and says that the key is
+  made for the Device ID. Locked PRO settings have a "Get PRO" link to that page.
+- Pedals are set up without a definition file. "Set up pedals" finds nearly any USB
+  pedals and their axes while you press them. Press as often as you like, watch Min
+  and Max, and decide yourself when a pedal is done; every pedal can be skipped.
+  Inverted pedals and two pedals on one axis are recognized.
 - The window can be resized and maximized. The sidebar and the top bar stay in
   place, and all sidebar icons fit at the smallest size.
 - Page names appear when pointing at an icon in the sidebar.
@@ -90,6 +121,20 @@ Not measured: input latency of a real wheel and real pedals.
 
 ### Changed
 
+- The log tells what happened, so a report is enough to find a problem: the
+  firmware, license and main settings of the wheel when it connects, every
+  setting written to it by name, every command, how long the wheel took to come
+  back after a reboot, which pedals connected and where their calibration is
+  kept, game starts for auto profiles, update checks, the pages the user opened,
+  profiles applied, and every error shown to the user or thrown by the
+  interface. Panics are written with their place and call stack. Activation keys
+  are never written.
+- The log keeps three files of up to 1 MB instead of one of 40 KB.
+- Only the three newest crash dumps of WebView2 are kept; they take about 10 MB
+  each.
+- Game controllers are read by one loop for all pages, which pauses while none
+  is connected.
+- The "Feedback" section of the settings is now "Report a problem".
 - Protocol checked against the official RC.26.1.1 API.
 - Connecting shows the settings of the wheel. Only a profile marked as default
   is applied, once per app start. The star can be cleared again.
@@ -98,6 +143,9 @@ Not measured: input latency of a real wheel and real pedals.
 - Publishing a preset no longer sends your images, auto profile rules and other
   preferences.
 - The details of a preset list only the values that installing it changes.
+- The Pedals page shows larger curves, and everything for one pedal fits on its card.
+- Output curves never go back down between two points, and the live point is always
+  on the line. Before, the output was calculated differently from the drawn curve.
 - There is no limit of 10 profiles anymore.
 - Switching profiles no longer asks about unsaved changes. Undo brings them back.
 - The top bar shows the current rotation and power, not those last saved in the
@@ -126,6 +174,8 @@ Not measured: input latency of a real wheel and real pedals.
 
 ### Fixed
 
+- An error inside the wheel or pedal service stopped it until the app was
+  restarted. It is now logged, and the device connects again.
 - Motion Range on the Effects page changed Position Smoothing, and Soft Stop
   Range changed the Speed Buffer Size.
 - Connecting a wheel could overwrite its motor and encoder settings with those
@@ -172,6 +222,9 @@ Not measured: input latency of a real wheel and real pedals.
 - The UI no longer has access to Node.js. It can only call the app's own
   commands.
 - Pedal plugins can no longer run code.
+- Updates are only installed if their size and the SHA-256 checksum that GitHub
+  keeps for the file match, and a zip with paths outside its folder is
+  rejected.
 
 ### Removed
 

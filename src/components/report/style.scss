@@ -1,0 +1,40 @@
+// Additions to <Dialog> for "Send report".
+.dialog_comp.report_dialog {
+  width: 560px;
+
+  .report_note {
+    color: var(--text-secondary);
+    font-size: var(--font-s);
+    line-height: 1.5;
+  }
+
+  .report_preview {
+    font-size: var(--font-s);
+
+    summary {
+      cursor: pointer;
+      color: var(--accent);
+      width: fit-content;
+    }
+
+    pre {
+      margin-top: 0.5rem;
+      max-height: 14rem;
+      overflow: auto;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid rgba(var(--text-primary-rgb), 0.18);
+      border-radius: var(--radius-m);
+      background: var(--bg-primary);
+      color: var(--text-secondary);
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    p {
+      margin-top: 0.35rem;
+      color: var(--text-secondary);
+    }
+  }
+}

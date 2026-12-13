@@ -6,6 +6,8 @@ export interface SidebarConfigItem {
   order: number;
 }
 
+export type UpdateChannel = "stable" | "preview";
+
 export interface AppPreferences {
   theme: Theme;
   /** Data URL, or empty for the built-in image. */
@@ -24,6 +26,11 @@ export interface AppPreferences {
     Clutch: number;
   };
   autoCheckUpdates: boolean;
+  /**
+   * Where updates come from. Stable: releases only. Preview: also versions
+   * that are not released yet (GitHub pre-releases).
+   */
+  updateChannel?: UpdateChannel;
   autoProfiles: { exeName: string; profileId: string }[];
   sidebarConfig?: SidebarConfigItem[];
   /** License state of the last connected wheel. Set from the device only. */

@@ -63,9 +63,12 @@ export const About = () => (
       </p>
       <p>
         Settings and profiles are stored on your computer. The app goes online
-        to check for updates, to load the game list and community presets (with
-        a random ID that counts likes and installs), and to send the feedback,
-        reviews and presets you submit yourself.
+        to check for and download updates from GitHub, to load the game list and
+        community presets (with a random ID that counts likes and installs), and
+        to send the reports, reviews and presets you submit yourself. A report
+        can include system details, the settings of the wheel and pedals and the
+        app log, with your user folder replaced by ~; you can see it before
+        sending.
       </p>
     </section>
   </>
