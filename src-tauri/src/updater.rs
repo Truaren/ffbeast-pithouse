@@ -596,6 +596,56 @@ mod tests {
         assert!(restart(tmp.path(), "missing.exe").is_err());
     }
 
+    /// The whole update from the real Preview release, into a test folder:
+    /// `cargo test -- --ignored --nocapture real_update`
+    #[test]
+    #[ignore = "needs the internet and a published pre-release"]
+    fn real_update_from_github() {
+        // An older test version finds the newest pre-release on Preview.
+        let release = check("5.0.0-beta.0", true).unwrap();
+        println!(
+            "offered: {} (prerelease {})",
+            release.version, release.prerelease
+        );
+        assert!(release.newer && release.prerelease);
+        let zip = release.zip.clone().expect("the release has a zip");
+        assert!(zip
+            .digest
+            .as_deref()
+            .is_some_and(|d| d.starts_with("sha256:")));
+
+        let tmp = tempfile::tempdir().unwrap();
+        let install = tmp.path().join("FFBeast Pit House");
+        write(&install.join("ffbeast-pit-house.exe"), "old version");
+        write(&install.join("uninstall.exe"), "uninstaller");
+        let file = download(&zip, &tmp.path().join("updates"), |_, _| {}).unwrap();
+        let staged = unpack(&file, &tmp.path().join("updates/files")).unwrap();
+        swap(&staged, &install, "ffbeast-pit-house.exe").unwrap();
+        let exe = fs::read(install.join("ffbeast-pit-house.exe")).unwrap();
+        assert_eq!(&exe[..2], b"MZ", "a Windows program");
+        assert!(exe.len() > 5_000_000);
+        assert!(install
+            .join("pedals/FEEL-VR Pedals Lite/pedal.json")
+            .is_file());
+        assert_eq!(
+            fs::read_to_string(install.join("uninstall.exe")).unwrap(),
+            "uninstaller"
+        );
+        clean_up(&install, &tmp.path().join("updates"));
+        assert!(!install.join("ffbeast-pit-house.exe.old-update").exists());
+        println!("installed {} bytes from {}", exe.len(), zip.name);
+
+        // The same version is up to date, and Stable never offers 4.x to it.
+        let current = release.version.trim_start_matches('v');
+        assert!(!check(current, true).unwrap().newer);
+        let stable = check(current, false).unwrap();
+        println!(
+            "stable channel offers {}, newer: {}",
+            stable.version, stable.newer
+        );
+        assert!(!stable.newer);
+    }
+
     /// Asks GitHub for real: `cargo test -- --ignored real_github`
     #[test]
     #[ignore = "needs the internet"]
